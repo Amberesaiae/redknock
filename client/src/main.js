@@ -33,6 +33,7 @@ import { Sound } from "./audio/audio.js";
 import { Screens, Hud, Banner, KitNote, Crew, castPicker, countUp, fillBoard, touchPad } from "./ui/screens.js";
 import { gainedNote, leftNote, KIT_THUMB } from "./ui/kitnote.js";
 import * as prefs from "./ui/prefs.js";
+import { Tips, Guide, guideSteps } from "./ui/guide.js";
 import { SAVE_WORDS, pricedWords, savedWords, failedWords, partTwoUnpricedWords, resumeWords } from "./ui/savenote.js";
 
 const TOKENS = new URL("../design/tokens.json", import.meta.url);
@@ -89,6 +90,9 @@ async function boot() {
   const crew = new Crew(doc);
   const faces = {}; // rendered portraits by Knocker id, as they arrive
   const pad = touchPad(doc, keys);
+  const tips = new Tips(doc);
+  const guide = new Guide(doc, tips);
+  const touch = () => doc.defaultView?.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   const tape = new Tape(L.runTicks);
   const lead = new Lead(L.sub); // draws the player's gnome without a tick of lag
 
@@ -208,7 +212,7 @@ async function boot() {
   // ---- starting and ending runs ----
   /**
    * @param {"attract"|"day"|"practice"|"watch"|"replay"|"ghost"} mode
-   * @param {{seed?:number, bytes?:Uint8Array, rank?:number}} [o]
+   * @param {{seed?:number, bytes?:Uint8Array, rank?:number, guide?:boolean}} [o]
    */
   function startRun(mode, o = {}) {
     clearTimeout(S.endTimer);
@@ -239,20 +243,32 @@ async function boot() {
     const playing = PLAYING.has(mode);
     hud.show(playing);
     pad.show(mode === "day" || mode === "practice");
+    const named =
+      mode === "day" ? th.name
+      : mode === "practice" ? "Practice cave"
+      : mode === "watch" ? "The autopilot"
+      : mode === "ghost" ? `Rank ${S.ghostRank}, played back`
+      : "Your run, played back";
     if (playing) {
       screens.only(null);
       doc.activeElement?.blur?.(); // a hidden button must not take Space
-      banner.say(
-        mode === "day" ? th.name
-        : mode === "practice" ? "Practice cave"
-        : mode === "watch" ? "The autopilot"
-        : mode === "ghost" ? `Rank ${S.ghostRank}, played back`
-        : "Your run, played back",
-        { ms: 1300 },
-      );
     }
     loop.speed = 1;
     S.forceDraw = true;
+    // The first run on a device (or one asked for from How to play) opens
+    // with the short guide; the run waits until it ends.
+    if ((mode === "day" || mode === "practice") && (o.guide || !prefs.guideSeen(store))) {
+      loop.hold();
+      guide.start(guideSteps(doc, touch()), () => {
+        prefs.markGuide(store, true);
+        keys.clear();
+        S.forceDraw = true;
+        banner.say(named, { ms: 1300 });
+        loop.play();
+      });
+      return;
+    }
+    if (playing) banner.say(named, { ms: 1300 });
     loop.play();
   }
 
@@ -617,7 +633,7 @@ async function boot() {
     const ends = (S.day + 1) * DAY_SECONDS * 1000 - Date.now();
     const hrs = Math.max(0, Math.floor(ends / 3600000));
     const mins = Math.max(0, Math.floor((ends % 3600000) / 60000));
-    $("day-line").textContent = `Today's cave: ${th?.name ?? "the Deep"}. Everyone gets the same one until midnight UTC, in ${hrs} h ${mins} min.`;
+    $("day-line").textContent = `Today's cave: ${th?.name ?? "the Deep"}. Everyone gets the same one until midnight UTC, in ${hrs}\u00a0h ${mins}\u00a0min.`;
     const pending = loadPending(store, { maxTicks: L.runTicks });
     const line = $("pending-line");
     const pendingSave = $("pending-save");
@@ -643,7 +659,7 @@ async function boot() {
     }
     $("open-board").textContent = chain.online ? "Leaderboard" : "Leaderboard (offline build)";
     $("foot").textContent = chain.online
-      ? `Day ${S.day} · ${S.connected ? `connected to ${chainSettings.network}` : `${chainSettings.network} unreachable — using this device's clock`} · Rules v${rules.version} · realm ${chain.realmPath}`
+      ? `Day ${S.day} · ${S.connected ? `connected to ${chainSettings.network}` : `can't reach ${chainSettings.network}, so the day comes from this device's clock`} · Rules v${rules.version} · realm ${chain.realmPath}`
       : chain.config.offline
         ? `Rules v${rules.version} · offline build: runs are played and checked here and kept on this device.`
         : `Rules v${rules.version} · chain not configured (${chain.config.problems.join("; ")}); playing offline.`;
@@ -700,7 +716,8 @@ async function boot() {
       fillBoard(table.tBodies[0], rows, L.tps, watchGhost);
       table.hidden = false;
     } catch (e) {
-      status.textContent = `Couldn't read the leaderboard: ${e.message}`;
+      console.warn("redknock: leaderboard", e);
+      status.textContent = "The leaderboard couldn't be reached just now. Check your connection, then open it again.";
     }
   }
 
@@ -717,7 +734,8 @@ async function boot() {
       }
       startRun("ghost", { bytes, rank });
     } catch (e) {
-      status.textContent = `Couldn't read that run: ${e.message}`;
+      console.warn("redknock: run inputs", e);
+      status.textContent = `Rank ${rank}'s run couldn't be read just now. Try again in a moment.`;
     }
   }
 
@@ -786,6 +804,15 @@ async function boot() {
   addEventListener("pointerdown", unlock, { passive: true });
   addEventListener("keydown", (e) => {
     unlock();
+    // The guide takes the keys while it shows: Escape skips it, Space and
+    // Enter press its focused button, nothing steers the gnome.
+    if (guide.open) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        guide.finish();
+      }
+      return;
+    }
     if (e.code === "Escape") {
       e.preventDefault();
       if (screens.sidePanel) screens.back();
@@ -816,6 +843,8 @@ async function boot() {
   on("open-how", () => screens.open("how"));
   on("open-board", openBoard);
   on("open-settings", () => screens.open("settings"));
+  on("how-tour", () => startRun("practice", { guide: true }));
+  on("set-tour", () => startRun("practice", { guide: true }));
   on("hud-pause", pause);
   on("resume", resume);
   on("quit", toTitle);

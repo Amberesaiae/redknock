@@ -82,6 +82,14 @@ try {
 
   await page.click("#play-practice");
   await page.waitForTimeout(1500);
+  // A fresh browser gets the first-run guide; the run waits behind it.
+  if (!(await page.isVisible("#guide-card"))) problems.push("first run showed no guide");
+  else {
+    await page.click("#guide-next");
+    if ((await text("#guide-count")) !== "2 of 5") problems.push(`guide did not step: ${await text("#guide-count")}`);
+    await page.click("#guide-skip");
+    if (await page.isVisible("#guide-card")) problems.push("Skip did not close the guide");
+  }
   for (const k of ["ArrowRight", "ArrowRight", "Space", "ArrowLeft", "ArrowDown", "ArrowDown"]) {
     await page.keyboard.down(k);
     await page.waitForTimeout(350);
@@ -104,6 +112,8 @@ try {
   if (full) {
     if (!(await shown("title"))) await page.click("#res-title-btn").catch(() => {});
     await page.click("#play-day");
+    await page.waitForTimeout(600);
+    if (await page.isVisible("#guide-card")) problems.push("the guide showed a second time");
     await page.waitForFunction(() => document.getElementById("results").classList.contains("show"), null, { timeout: 240000 });
     const check = await text("#res-check");
     if (!/same score/.test(check ?? "")) problems.push(`replay check: ${check}`);

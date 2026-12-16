@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultSettings, loadSettings, saveSettings, loadBests, recordBest, clock, points, shortAddress } from "../src/ui/prefs.js";
+import { defaultSettings, loadSettings, saveSettings, loadBests, recordBest, clock, points, shortAddress, guideSeen, markGuide } from "../src/ui/prefs.js";
 
 class Mem {
   constructor() {
@@ -59,4 +59,19 @@ test("formatting", () => {
   assert.equal(points(0), "0");
   assert.equal(shortAddress("g1abcdefghijklmnopqrstuvwxyz"), "g1abcd…wxyz");
   assert.equal(shortAddress("g1short"), "g1short");
+});
+
+test("the first-run guide is shown once, and storage junk shows it again", () => {
+  const st = new Mem();
+  assert.equal(guideSeen(st), false);
+  markGuide(st, true);
+  assert.equal(guideSeen(st), true);
+  markGuide(st, false);
+  assert.equal(guideSeen(st), false);
+  for (const junk of ["true", "1", "{not json", JSON.stringify({ seen: "yes" }), JSON.stringify([true])]) {
+    st.setItem("redknock.guide.v1", junk);
+    assert.equal(guideSeen(st), false, junk);
+  }
+  assert.equal(guideSeen(undefined), false);
+  markGuide(undefined, true); // no storage: nothing thrown
 });

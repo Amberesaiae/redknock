@@ -20,6 +20,8 @@
   <meta name="redknock-models" content="../assets/gnomes/">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="menu.css">
+  <link rel="stylesheet" href="type.css">
+  <link rel="stylesheet" href="guide.css">
   <link rel="modulepreload" href="vendor/three/build/three.module.js">
   <link rel="modulepreload" href="vendor/three/build/three.core.js">
   <!-- Pinned three.js, served from this folder: no CDN, no bundler (decision 0009). -->
@@ -64,36 +66,35 @@
   </div>
 
   <header id="hud" class="hud" hidden>
-    <div class="hud-block"><span class="hud-label">Score</span><span id="hud-score" class="hud-value">0</span></div>
-    <div class="hud-block"><span class="hud-label">Time</span><span id="hud-time" class="hud-value">2:00</span></div>
-    <div class="hud-block"><span class="hud-label">Lantern</span><span id="hud-flames" class="hud-value flames" aria-label="flames left"></span></div>
-    <div id="hud-crew" class="hud-crew" role="group" aria-label="The crews"></div>
-    <div class="hud-block kit-block" id="hud-charges-block" role="group" title="Charges you can set at once, up to 5. Each powder satchel adds one, for the whole run."><span class="hud-label">Charges</span><span class="hud-value with-icon"><svg data-thumb="charge" class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="3" fill="currentColor" opacity=".9"/><rect x="8" y="8" width="2.4" height="8" class="band"/><rect x="14" y="8" width="2.4" height="8" class="band"/><path d="M21 11 q2.5 -1 2.5 -4" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span id="hud-charges">1</span><small class="hud-cap" aria-hidden="true">/5</small></span></div>
-    <div class="hud-block kit-block" id="hud-reach-block" role="group" title="How many squares a knock reaches, up to 6. Each powder horn adds one, for the whole run."><span class="hud-label">Reach</span><span class="hud-value with-icon"><svg data-thumb="horn" class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span id="hud-reach">2</span><small class="hud-cap" aria-hidden="true">/6</small></span></div>
-    <div class="hud-block kit-block" id="hud-boots-block" role="group" title="Iron-toe boots: walk into a charge to kick it. Kept for the whole run."><span class="hud-label">Kick</span><span class="hud-value with-icon"><svg data-thumb="boots" class="hud-icon boot" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h6v10l6 2.5c1.6.7 2 1.8 2 3.5v1H4V18l3-1.5z" fill="currentColor"/><path d="M15 15.4l4 1.6c1.1.5 1.6 1.2 1.9 2" class="toe"/></svg><span id="hud-boots">Off</span></span></div>
-    <div class="hud-block hud-zone"><span class="hud-label" id="hud-mode">Today</span><span id="hud-zone" class="hud-value zone"></span></div>
-    <button id="hud-pause" class="icon-btn" aria-label="Pause"><i></i><i></i></button>
+    <div class="hud-block" id="hud-score-block" data-tip-head="Score" data-tip="Points this run. Rock, emberstone and catching rivals all add up."><span class="hud-label">Score</span><span id="hud-score" class="hud-value">0</span></div>
+    <div class="hud-block" id="hud-time-block" data-tip-head="Time" data-tip="Time left in the run. At 0:20 the cave-in starts closing from the edge."><span class="hud-label">Time</span><span id="hud-time" class="hud-value">2:00</span></div>
+    <div class="hud-block" id="hud-lantern-block" data-tip-head="Lantern" data-tip="Flames left. A knock that catches you puts one out, and losing all three ends the run."><span class="hud-label">Lantern</span><span id="hud-flames" class="hud-value flames" aria-label="flames left"></span></div>
+    <div id="hud-crew" class="hud-crew" role="group" aria-label="The crews" data-tip-head="The crews" data-tip="You against three rivals. A Knocker whose lantern goes out is marked Out."></div>
+    <div class="hud-block kit-block" id="hud-charges-block" role="group" data-tip-head="Charges" data-tip="Charges you can set at once, up to 5. Each powder satchel adds one for the run."><span class="hud-label">Charges</span><span class="hud-value with-icon"><svg data-thumb="charge" class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="3" fill="currentColor" opacity=".9"/><rect x="8" y="8" width="2.4" height="8" class="band"/><rect x="14" y="8" width="2.4" height="8" class="band"/><path d="M21 11 q2.5 -1 2.5 -4" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span id="hud-charges">1</span><small class="hud-cap" aria-hidden="true">/5</small></span></div>
+    <div class="hud-block kit-block" id="hud-reach-block" role="group" data-tip-head="Reach" data-tip="How many squares a knock reaches, up to 6. Each powder horn adds one for the run."><span class="hud-label">Reach</span><span class="hud-value with-icon"><svg data-thumb="horn" class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span id="hud-reach">2</span><small class="hud-cap" aria-hidden="true">/6</small></span></div>
+    <div class="hud-block kit-block" id="hud-boots-block" role="group" data-tip-head="Kick" data-tip="With iron-toe boots, walk into a charge to kick it along. Kept for the run."><span class="hud-label">Kick</span><span class="hud-value with-icon"><svg data-thumb="boots" class="hud-icon boot" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h6v10l6 2.5c1.6.7 2 1.8 2 3.5v1H4V18l3-1.5z" fill="currentColor"/><path d="M15 15.4l4 1.6c1.1.5 1.6 1.2 1.9 2" class="toe"/></svg><span id="hud-boots">Off</span></span></div>
+    <div class="hud-block hud-zone" data-tip-head="Cave" data-tip="The cave you are in. Today's cave is the same for everyone until midnight UTC."><span class="hud-label" id="hud-mode">Today</span><span id="hud-zone" class="hud-value zone"></span></div>
+    <button id="hud-pause" class="icon-btn" aria-label="Pause" data-tip="Pause (Esc)"><i></i><i></i></button>
   </header>
   <div id="banner" class="banner" aria-live="polite"></div>
   <div id="kit-note" class="kit-note" role="status" aria-live="polite"><img class="kit-icon" alt="" hidden><span class="kit-words"><span class="kit-head"><b class="kit-title"></b><span class="kit-level"></span></span><small class="kit-detail"></small></span></div>
 
   <div id="title" class="overlay">
     <div class="card title-card">
-      <p class="kicker">A daily two-minute run in the Deep</p>
       <div class="brand"><svg data-thumb="charge" class="emblem" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-18 32 34)"><rect x="10" y="30" width="44" height="10" rx="5" class="stick"/><rect x="10" y="41" width="44" height="10" rx="5" class="stick lo"/><rect x="10" y="19" width="44" height="10" rx="5" class="stick hi"/><rect x="20" y="17" width="6" height="36" class="band"/><rect x="38" y="17" width="6" height="36" class="band"/><path d="M54 24 q6 -2 6 -9" fill="none" class="fuse"/></g><circle class="ember" cx="57.5" cy="9.5" r="4.2"/></svg><h1 class="logo"><svg class="wordmark" viewBox="0 0 560 132" role="img" aria-label="Red Knock"><g class="extrude" aria-hidden="true"><g transform="translate(3.15 9)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(2.80 8)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(2.45 7)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(2.10 6)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(1.75 5)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(1.40 4)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(1.05 3)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(0.70 2)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g><g transform="translate(0.35 1)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs">KNOCK</text></g></g><g class="face" filter="url(#rk-bevel)"><text x="4" y="104" textLength="176" lengthAdjust="spacingAndGlyphs" fill="url(#rk-enamel)">RED</text><text x="202" y="104" textLength="350" lengthAdjust="spacingAndGlyphs" fill="url(#rk-brass)">KNOCK</text></g></svg></h1></div>
       <p class="tagline">Two minutes in the Deep. Crack rock, dig emberstone, knock the others silly, and outlast the cave-in.</p>
       <h2 class="pick-heading">Who goes down today?</h2>
       <div id="cast" class="cast" role="radiogroup" aria-label="Your Knocker"></div>
       <div class="actions main-actions">
-        <button id="play-day" class="primary big">Play today's run</button>
-        <button id="play-practice">Practice cave</button>
-        <button id="play-watch">Watch the autopilot</button>
+        <button id="play-day" class="primary big" data-tip="Today's cave, the same for everyone. Your best run can go on the leaderboard.">Play today's run</button>
+        <button id="play-practice" data-tip="A new cave each time and nothing saved. Good for trying things out.">Practice cave</button>
+        <button id="play-watch" data-tip="Watch the autopilot play a whole run.">Watch the autopilot</button>
       </div>
       <p id="day-line" class="muted"></p>
       <div class="actions secondary links">
-        <button id="open-how">How to play</button>
-        <button id="open-board">Leaderboard</button>
-        <button id="open-settings">Settings</button>
+        <button id="open-how" data-tip="The rules on one card, and a short guided tour.">How to play</button>
+        <button id="open-board" data-tip="Today's best runs. Each one is replayed on the chain before it counts.">Leaderboard</button>
+        <button id="open-settings" data-tip="Sound, motion and picture quality.">Settings</button>
       </div>
       <p id="pending-line" class="note" hidden></p>
       <div class="actions"><button id="pending-save" hidden>Save this run</button></div>
@@ -104,20 +105,20 @@
 
   <div id="pause" class="overlay">
     <div class="card small">
-      <p class="kicker">The run waits</p>
       <h2>Paused</h2>
+      <p class="lede">The run waits for you.</p>
       <div class="actions">
         <button id="resume" class="primary">Back to the Deep</button>
         <button id="quit">Leave this run</button>
       </div>
-      <p class="muted fine">Nothing moves while you are away.</p>
+      <p class="hint">Nothing moves while you are away.<br>Press <kbd>Esc</kbd> to carry on.</p>
     </div>
   </div>
 
   <div id="results" class="overlay">
     <div class="card results-card">
-      <p class="kicker">Run over</p>
       <h2 id="res-title">Time!</h2>
+      <p class="score-label">Final score</p>
       <p class="big-score" id="res-score">0</p>
       <p id="res-best" class="muted"></p>
       <p id="res-check" class="check"></p>
@@ -132,32 +133,57 @@
   </div>
 
   <div id="how" class="overlay">
-    <div class="card">
-      <p class="kicker">Two minutes, one lantern</p>
+    <div class="card how-card">
       <h2>How to play</h2>
-      <ul class="how">
-        <li><kbd>Arrows</kbd> or <kbd>WASD</kbd> walk. <kbd>Space</kbd> sets a red-band knock charge under you.</li>
-        <li>A charge knocks after three seconds along the grid lines. Rock cracks, barrels break, and anyone caught loses a lantern flame and is knocked silly for a moment.</li>
-        <li>Your lantern holds three flames. Lose them all and your run ends.</li>
-        <li>Each barrel hides one piece of kit. Knock the barrel, and when it has cracked the kit lies glowing on the floor. Walk onto the middle of its square to pick it up:
-          <ul class="kit-list">
-            <li><b>Powder satchel</b>: set one more charge at a time (up to 5).</li>
-            <li><b>Powder horn</b>: your knocks reach one square further (up to 6).</li>
-            <li><b>Iron-toe boots</b>: walk into a charge to kick it along.</li>
-          </ul>
-          Kit is yours for the whole run. If you are already full (5 charges, reach 6, or boots on), the kit stays on the floor for anyone else, and a knock that reaches kit on the floor burns it. The bar at the top shows what you carry, such as reach 3 of 6.</li>
-        <li>With twenty seconds left the Deep wakes and the cave-in closes in from the edge. A glow on the floor shows where it is not safe, brighter as the moment gets near.</li>
-        <li>Points: 10 for cracked rock, 25 for emberstone, 500 each time your burst catches a rival, 50 for each charge your flame sets off, 400 for still being lit when the two minutes run out, 300 and a time bonus for being the last knocker standing, and 100 for each flame still lit at the end.</li>
-        <li>Everyone gets the same cave today. A saved run is replayed on the chain, input by input, and only a score the replay agrees with counts.</li>
-      </ul>
-      <div class="actions"><button class="close primary">Back</button></div>
+      <p class="lede">Two minutes, one lantern. Score the most and outlast three rivals.</p>
+      <div class="how-grid">
+        <section class="how-step">
+          <div class="how-art keys" aria-hidden="true"><kbd>↑</kbd><span><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></div>
+          <div><h3>Walk</h3><p>Arrow keys or <kbd>WASD</kbd>. On a phone, the pad.</p></div>
+        </section>
+        <section class="how-step">
+          <div class="how-art"><svg data-thumb="charge" class="how-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="3" fill="currentColor" opacity=".9"/><rect x="8" y="8" width="2.4" height="8" class="band"/><rect x="14" y="8" width="2.4" height="8" class="band"/></svg></div>
+          <div><h3>Knock</h3><p><kbd>Space</kbd> sets a charge. Three seconds later it knocks along the straight lines and cracks rock.</p></div>
+        </section>
+        <section class="how-step">
+          <div class="how-art"><span class="flames" aria-hidden="true"><i></i><i></i><i class="off"></i></span></div>
+          <div><h3>Lantern</h3><p>Three flames. Caught by a knock, you lose one. Lose all three and your run ends.</p></div>
+        </section>
+        <section class="how-step">
+          <div class="how-art kit" aria-hidden="true"><svg data-thumb="satchel" class="how-icon" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="12" rx="3" fill="currentColor"/></svg><svg data-thumb="horn" class="how-icon" viewBox="0 0 24 24"><path d="M4 16 Q12 4 20 8 L18 12 Q12 10 6 18z" fill="currentColor"/></svg><svg data-thumb="boots" class="how-icon" viewBox="0 0 24 24"><path d="M7 3h6v10l6 2.5c1.6.7 2 1.8 2 3.5v1H4V18l3-1.5z" fill="currentColor"/></svg></div>
+          <div><h3>Kit</h3><p>Barrels hide kit. <b>Satchel</b>: one more charge (up to 5). <b>Horn</b>: one more square of reach (up to 6). <b>Boots</b>: kick charges.</p></div>
+        </section>
+        <section class="how-step">
+          <div class="how-art"><svg class="how-icon cave" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="3" width="42" height="42" rx="4" class="edge"/><rect x="11" y="11" width="26" height="26" rx="3" class="safe"/><circle cx="24" cy="24" r="3.5" class="you"/></svg></div>
+          <div><h3>Cave-in</h3><p>At 0:20 the cave closes in from the edge. A glow on the floor marks where it is not safe.</p></div>
+        </section>
+        <section class="how-step">
+          <div class="how-art"><svg class="how-icon chain" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="14" width="22" height="14" rx="7" class="link"/><rect x="21" y="20" width="22" height="14" rx="7" class="link"/><path d="M17 40 l4 4 l9 -10" class="tick"/></svg></div>
+          <div><h3>Same cave for all</h3><p>Everyone gets today's cave. A saved run counts only when the chain's replay of it agrees.</p></div>
+        </section>
+        <section class="how-step points">
+          <div><h3>Points</h3>
+            <dl class="points-list">
+              <div><dt>Cracked rock</dt><dd>10</dd></div>
+              <div><dt>Emberstone</dt><dd>25</dd></div>
+              <div><dt>Catching a rival</dt><dd>500</dd></div>
+              <div><dt>Each charge your flame sets off</dt><dd>50</dd></div>
+              <div><dt>Still lit at the end</dt><dd>400</dd></div>
+              <div><dt>Each flame still lit</dt><dd>100</dd></div>
+              <div><dt>Last Knocker standing</dt><dd>300 + time bonus</dd></div>
+            </dl>
+          </div>
+        </section>
+      </div>
+      <p class="hint">Kit lasts the whole run. When you are full, it stays on the floor for others, and a knock burns any kit it reaches.</p>
+      <div class="actions"><button id="how-tour">Show me in a practice cave</button><button class="close primary">Back</button></div>
     </div>
   </div>
 
   <div id="board-panel" class="overlay">
     <div class="card">
-      <p class="kicker">Checked by replay on the chain</p>
       <h2>Leaderboard</h2>
+      <p class="lede">Today's best runs. The realm replays every run, input by input, before it counts.</p>
       <p id="board-status" class="muted"></p>
       <table id="board-table" class="board-table" hidden>
         <thead><tr><th>#</th><th>Knocker</th><th>Score</th><th>Time</th><th></th></tr></thead>
@@ -171,13 +197,30 @@
   <div id="settings" class="overlay">
     <div class="card small">
       <h2>Settings</h2>
-      <label class="row"><span>Volume</span><input id="set-volume" type="range" min="0" max="1" step="0.05"></label>
-      <label class="row"><span>Mute</span><input id="set-mute" type="checkbox" class="switch"></label>
-      <label class="row"><span>Reduce flashes and shake</span><input id="set-motion" type="checkbox" class="switch"></label>
-      <label class="row"><span>Quality</span>
-        <select id="set-quality"><option value="high">High</option><option value="low">Low (no shadows or grade)</option></select>
+      <p class="lede">Kept on this device.</p>
+      <label class="row"><span class="row-text"><span class="row-name">Volume</span><small>Sound effects and the cave's rumble.</small></span><input id="set-volume" type="range" min="0" max="1" step="0.05"></label>
+      <label class="row"><span class="row-text"><span class="row-name">Mute</span><small>Silence everything.</small></span><input id="set-mute" type="checkbox" class="switch"></label>
+      <label class="row"><span class="row-text"><span class="row-name">Calmer knocks</span><small>Softer flashes and no screen shake.</small></span><input id="set-motion" type="checkbox" class="switch"></label>
+      <label class="row"><span class="row-text"><span class="row-name">Picture</span><small>Low turns off shadows and colour grading, for slower devices.</small></span>
+        <select id="set-quality"><option value="high">High</option><option value="low">Low</option></select>
       </label>
+      <div class="row"><span class="row-text"><span class="row-name">Guided tour</span><small>The five first-run steps, in a practice cave.</small></span><button id="set-tour" class="plain">Show me</button></div>
       <div class="actions"><button class="close primary">Back</button></div>
+    </div>
+  </div>
+
+  <div id="tip" class="tip" role="tooltip" hidden><b class="tip-head"></b><span class="tip-text"></span><i class="tip-arrow" aria-hidden="true"></i></div>
+
+  <div id="guide" class="guide" hidden>
+    <div id="guide-ring" class="guide-ring" hidden></div>
+    <div id="guide-card" class="guide-card" role="dialog" aria-modal="false" aria-labelledby="guide-head" aria-describedby="guide-body">
+      <p id="guide-count" class="guide-count"></p>
+      <h3 id="guide-head"></h3>
+      <p id="guide-body"></p>
+      <p id="guide-keys" class="guide-keys" hidden></p>
+      <p id="guide-foot" class="guide-foot" hidden></p>
+      <div class="guide-actions"><button id="guide-skip" class="plain">Skip the tour</button><button id="guide-next" class="primary">Next</button></div>
+      <i class="guide-arrow" aria-hidden="true"></i>
     </div>
   </div>
 

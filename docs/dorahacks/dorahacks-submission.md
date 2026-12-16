@@ -10,8 +10,8 @@ Text in [square brackets] is a note for you, not for the form.
 - DoraHacks joins single line breaks into one paragraph, so every link line
   starts with a bold label and ends with a blank line.
 - Gallery, in this order (in the repo: docs/screenshots and docs/dorahacks/gallery): autopilot-run.gif,
-  clarity-gnomes-closeup.png, mine.jpg, knock.jpg, title.jpg,
-  clarity-before-after-desktop.png, hud-before-after-desktop.png.
+  clarity-gnomes-closeup.png, first-run-guide.png, mine.jpg, knock.jpg, title.jpg,
+  how-to-play.png, clarity-before-after-desktop.png, hud-before-after-desktop.png.
 - There are no tracks in this hackathon, so there is no track field.]
 
 ---
@@ -52,6 +52,7 @@ Nobody dies in the Deep. A gnome caught by a knock is knocked silly and loses on
 - **Set a charge:** Space. It knocks after three seconds, in a plus shape along the grid.
 - **Kit from barrels:** a powder satchel (one more charge, up to 5), a powder horn (one more square of reach, up to 6) and iron-toe boots (walk into a charge to kick it). A short note tells you what you picked up.
 - **Score:** 10 a cracked rock, +25 for emberstone, 500 for knocking a rival silly, 50 for setting off a rival's charge, 400 for still being lit at the end, 300 and a time bonus for being last standing, and 100 for each flame you keep.
+- **Learning it:** a five-step guide walks you through your first run in a practice cave, holding the clock while you read. You can skip it, and replay it from How to play or Settings. Every title option has a short tip, and How to play sets out the moves, the kit and the full points table on one page.
 - **Modes:** today's run (the shared daily cave, saved on chain), a practice cave, and an autopilot that plays today's cave for you. After a run you can watch it played back from its own inputs.
 
 Each of the nine gnomes was modelled by script in Blender and has its own walk, fidgets and reactions. One ring of crew colour under each gnome keeps the board readable at a glance. All sound is made in code with Web Audio, and there's a reduced-motion setting.
@@ -120,7 +121,7 @@ Gaming, Gno.land, On-chain verification, WebAssembly, 3D
 [A new demo video, about 90 seconds, would lift the docs and demo score the
 most. The strongest entries we looked at have a narrated walkthrough of one
 to two and a half minutes. Shot list:
-1. 0:00 Title screen, pick a gnome, the cave with "connected to testnet".
+1. 0:00 Title screen with a tip showing, pick a gnome, two steps of the first-run guide, the cave with "connected to testnet".
 2. 0:10 Twenty seconds of play: a chain of charges, kit pickup note, a rival
    knocked silly, the cave-in glow.
 3. 0:35 Run ends. Save: Adena "part 1 of 2", approve; "part 2 of 2", approve.

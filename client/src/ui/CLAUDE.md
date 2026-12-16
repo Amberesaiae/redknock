@@ -2,5 +2,6 @@
 
 - `screens.js` shows one card at a time, the HUD, the banner, the Knocker picker, the leaderboard table and the touch pad. Element ids match `client/index.html`; change both together.
 - `savenote.js` holds every word shown while a run is saved (one approval or two, each failure, the resume note after a reload). Change the words there and in `test/twopart.test.mjs` together.
-- `prefs.js` keeps settings, the chosen Knocker and each day's best on the device. It checks whatever storage returns. Nothing stored here counts for a score.
+- `guide.js` holds the tips (`data-tip` on any element) and the first-run guide. Its words are set with textContent, and the guide holds the run while it shows.
+- `prefs.js` keeps settings, the chosen Knocker, each day's best and whether the guide was seen on the device. It checks whatever storage returns. Nothing stored here counts for a score.
 - Words on cards are plain and short. Offline, say plainly that saving is not switched on; never imply a run was saved when it was not.

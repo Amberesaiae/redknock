@@ -416,7 +416,7 @@ export function castPicker(root, cast, picked, onPick) {
     const name = doc.createElement("b");
     name.textContent = c.name;
     const title = doc.createElement("small");
-    title.textContent = c.title;
+    title.textContent = c.title.replace(/-/g, "\u2011"); // "charge-master" stays on one line
     who.append(name, title);
     b.append(sw, who);
     b.addEventListener("click", () => choose(c.id, true));

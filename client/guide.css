@@ -1,0 +1,87 @@
+/* guide.css: tips and the first-run guide (src/ui/guide.js). Both are small
+   oak plates in a brass rim, like the cards, with an arrow that points at
+   what they explain. They sit above the board and the HUD, below nothing. */
+
+/* The same wood grain, specks and brass rim as the cards (style.css). */
+.tip, .guide-card {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.34' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.62 0 0 0 0 0.42 0 0 0 0 0.24 0.45 0 0 0 -0.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --speck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.4 0.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  --rim: linear-gradient(160deg, color-mix(in srgb, var(--brass) 55%, white) 0%, var(--brass) 22%, color-mix(in srgb, var(--brass) 55%, black) 50%, color-mix(in srgb, var(--brass) 85%, white) 72%, color-mix(in srgb, var(--brass) 50%, black) 100%);
+}
+
+/* ---- Tips ---- */
+.tip {
+  position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none;
+  display: grid; gap: 0.25em; max-width: min(17rem, calc(100vw - 16px));
+  padding: 0.6em 0.85em 0.65em; border-radius: 8px;
+  font: var(--t-small); color: var(--text-1); text-align: left;
+  border: 1.5px solid transparent;
+  background:
+    var(--grain) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 88%, var(--brass)), var(--paper)) padding-box,
+    var(--rim) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 236 200 / 0.10), 0 10px 26px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(0 0 0 / 0.5);
+  opacity: 0; transition: opacity 140ms var(--ease-out);
+}
+.tip[hidden] { display: none; }
+.tip.show { opacity: 1; }
+.tip-head { font: var(--t-label); font-stretch: 85%; letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ore); }
+.tip-head[hidden] { display: none; }
+.tip-text { color: var(--text-1); }
+
+/* The arrow: a small brass-edged diamond on the side that faces the thing. */
+.tip-arrow, .guide-arrow {
+  position: absolute; width: 12px; height: 12px; margin-left: -6px; pointer-events: none;
+  background: color-mix(in srgb, var(--panel) 88%, var(--brass));
+  border: 1.5px solid var(--brass); transform: rotate(45deg);
+}
+[data-side="below"] > .tip-arrow, [data-side="below"] > .guide-arrow { top: -7.5px; border-right: 0; border-bottom: 0; }
+[data-side="above"] > .tip-arrow, [data-side="above"] > .guide-arrow { bottom: -7.5px; border-left: 0; border-top: 0; background: var(--paper); }
+[data-side="none"] > .guide-arrow { display: none; }
+
+/* ---- First-run guide ---- */
+.guide { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.guide[hidden] { display: none; }
+/* No ring: the board dims a little behind the step. */
+.guide::before { content: ""; position: absolute; inset: 0; background: rgb(8 6 4 / 0.38); }
+.guide:has(> .guide-ring:not([hidden]))::before { display: none; }
+/* The ring: a lit brass frame round the thing the step explains; the rest dims. */
+.guide-ring {
+  position: absolute; left: 0; top: 0; border-radius: 12px;
+  border: 2px solid var(--ore);
+  box-shadow: 0 0 0 9999px rgb(8 6 4 / 0.5), 0 0 18px 2px color-mix(in srgb, var(--ore) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--ore) 30%, transparent);
+  transition: transform 260ms var(--ease-out), width 260ms var(--ease-out), height 260ms var(--ease-out);
+}
+.guide-ring[hidden] { display: none; }
+.guide-card {
+  position: absolute; left: 0; top: 0; pointer-events: auto;
+  width: min(22rem, calc(100vw - 16px)); padding: 16px 18px 14px; border-radius: 10px;
+  color: var(--text-1); text-align: left;
+  border: 2px solid transparent;
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--lantern) 12%, transparent), transparent 60%) padding-box,
+    var(--speck) padding-box,
+    var(--grain) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 86%, var(--brass)), var(--paper)) padding-box,
+    var(--rim) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 236 200 / 0.10), inset 0 0 0 1px rgb(0 0 0 / 0.5), 0 18px 50px rgb(0 0 0 / 0.65);
+}
+.guide-card.in { animation: guide-in 220ms var(--ease-out) both; }
+@keyframes guide-in { from { opacity: 0; translate: 0 6px; } }
+.guide-count { margin: 0 0 0.5em; font: var(--t-label); font-stretch: 85%; letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ore); }
+.guide-card h3 { font-size: 1.25rem; }
+#guide-body { margin: 0; font: var(--t-body); font-size: 0.9375rem; color: var(--text-2); }
+.guide-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0.75em 0 0; font: var(--t-caption); color: var(--text-3); }
+.guide-keys[hidden] { display: none; }
+.guide-keys kbd { font-size: 0.95rem; min-width: 2em; padding: 0.15em 0.5em; }
+.guide-foot { margin: 0.75em 0 0; font: var(--t-caption); color: var(--text-3); }
+.guide-foot[hidden] { display: none; }
+.guide-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+.guide-actions button { padding: 0.55em 1em; }
+.guide-actions .plain { margin-right: auto; border-color: transparent; padding-inline: 0.2em; }
+.guide-actions .plain[hidden] { display: none; }
+
+@media (max-width: 560px) {
+  .guide-card { padding: 14px 14px 12px; }
+  .guide-actions button { min-height: 44px; }
+}

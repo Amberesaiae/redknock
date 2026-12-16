@@ -6,6 +6,7 @@
 
 const SETTINGS = "redknock.settings.v1";
 const BESTS = "redknock.best.v1";
+const GUIDE = "redknock.guide.v1";
 const KEEP_DAYS = 30;
 
 /** @typedef {{volume:number, muted:boolean, reduceMotion:boolean, quality:"high"|"low", pick:string}} Settings */
@@ -76,6 +77,27 @@ export function points(n) {
 /** g1abc…wxyz: enough of an address to tell players apart. */
 export function shortAddress(a) {
   return typeof a === "string" && a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : String(a ?? "");
+}
+
+/**
+ * True once the first-run guide has been seen or skipped on this device.
+ * Only an exact stored record counts, so anything else shows it again.
+ */
+export function guideSeen(store) {
+  const raw = read(store, GUIDE);
+  return !!raw && typeof raw === "object" && raw.seen === true;
+}
+
+/** @param {Storage|undefined} store @param {boolean} seen */
+export function markGuide(store, seen) {
+  if (seen) write(store, GUIDE, { seen: true });
+  else {
+    try {
+      store?.removeItem(GUIDE);
+    } catch {
+      // Blocked storage: the guide shows again next time anyway.
+    }
+  }
 }
 
 function read(store, key) {

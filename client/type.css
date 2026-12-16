@@ -1,0 +1,173 @@
+/* type.css: the type system (docs/ui-audit.md). Loaded after style.css and
+   menu.css, so it is the last word on how text is set.
+
+   Two families, one job each:
+   - Display (the condensed face of the wordmark), always in capitals: card
+     titles, section heads, names, buttons, labels and numbers.
+   - Body (the system sans), always in sentence case: anything a player
+     reads as a sentence.
+   Monospace is kept for key caps and the realm address, which is code.
+
+   Sizes step by about 1.25 from a 16 px body: 12, 14, 16, 20, 24, 32.
+   Neighbouring roles differ by size and by weight or case, never by a
+   pixel or two. */
+
+:root {
+  /* family */
+  --f-display: var(--display);
+  --f-body: var(--body);
+  /* role = weight size/line-height family */
+  --t-title: 800 2rem/1.05 var(--f-display);
+  --t-section: 800 1.25rem/1.15 var(--f-display);
+  --t-name: 800 1.125rem/1.1 var(--f-display);
+  --t-plate: 700 0.875rem/1 var(--f-display);
+  --t-label: 700 0.75rem/1 var(--f-display);
+  --t-body: 400 1rem/1.55 var(--f-body);
+  --t-small: 400 0.875rem/1.45 var(--f-body);
+  --t-caption: 500 0.75rem/1.4 var(--f-body);
+  --t-number: 800 1.5rem/1 var(--f-display);
+  /* tracking for capitals */
+  --track-title: 0.02em;
+  --track-name: 0.03em;
+  --track-plate: 0.07em;
+  --track-label: 0.12em;
+  /* ink: headings and body, supporting lines, captions */
+  --text-1: var(--ink);
+  --text-2: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  --text-3: var(--muted);
+}
+
+/* ---- Base ---- */
+body { font: var(--t-body); }
+h1, h2, h3, .display { font-stretch: 85%; text-wrap: balance; }
+p, li, dd, dt, small { text-wrap: pretty; }
+.muted { color: var(--text-2); }
+.fine { font: var(--t-small); }
+.hint { font: var(--t-small); color: var(--text-2); margin: 0.9em 0 0; max-width: 60ch; }
+.card.small .hint { margin-inline: auto; }
+kbd { font-size: 0.82em; font-weight: 600; }
+
+/* Display roles */
+.card h2 { font: var(--t-title); font-stretch: 85%; letter-spacing: var(--track-title); text-transform: uppercase; margin: 0 0 0.35em; }
+.card h3, .guide-card h3 { font: var(--t-name); font-stretch: 85%; letter-spacing: var(--track-name); text-transform: uppercase; margin: 0 0 0.3em; color: var(--text-1); }
+.lede { font: var(--t-body); color: var(--text-2); margin: 0 0 1.1em; max-width: 52ch; }
+.card.small .lede { margin-inline: auto; }
+
+/* Buttons are display capitals; the main one is one step bigger. */
+button { font: var(--t-plate); font-stretch: 85%; font-size: 1rem; letter-spacing: var(--track-plate); text-transform: uppercase; }
+button.primary { font-weight: 800; }
+button.big { font: var(--t-section); font-stretch: 85%; letter-spacing: 0.05em; }
+.title-card #play-day { font-size: 1.5rem; letter-spacing: 0.06em; }
+.title-card .main-actions button:not(.big) { font: var(--t-plate); font-stretch: 85%; font-size: 1rem; letter-spacing: var(--track-plate); }
+.title-card .actions.links button { font: var(--t-plate); font-stretch: 85%; letter-spacing: var(--track-plate); }
+button.plain { white-space: nowrap; background: none; border: 1px solid var(--line); box-shadow: none; color: var(--text-2); padding: 0.5em 0.9em; }
+button.plain:hover:not(:disabled) { color: var(--text-1); }
+select { font: var(--t-small); font-weight: 600; text-transform: none; letter-spacing: 0; }
+
+/* ---- Title card ---- */
+.tagline { font: var(--t-body); color: var(--text-2); max-width: 50ch; margin: 0.8em 0 1.2em; }
+.card .pick-heading { font: var(--t-label); font-stretch: 85%; letter-spacing: var(--track-label); color: var(--text-2); }
+.cast .who b { font: var(--t-name); font-stretch: 85%; font-size: 1.0625rem; letter-spacing: var(--track-name); }
+.cast button { text-transform: none; letter-spacing: 0; }
+.cast .who small { display: block; font: var(--t-caption); color: var(--text-3); }
+.cast .who small::first-letter { text-transform: uppercase; }
+.title-card #day-line { font: var(--t-small); }
+.note { font: var(--t-small); }
+.foot, .title-card .foot { font: var(--t-caption); letter-spacing: 0; color: var(--text-3); opacity: 1; }
+
+/* ---- Results ---- */
+.score-label { font: var(--t-label); font-stretch: 85%; letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); margin: 0.4em 0 0; }
+.big-score { font-weight: 900; }
+#res-best { font: var(--t-small); color: var(--text-2); }
+.check { font: var(--t-small); }
+
+/* ---- Leaderboard ---- */
+.board-table { font: var(--t-small); font-variant-numeric: tabular-nums; }
+.board-table th { font: var(--t-label); font-stretch: 85%; letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); }
+.board-table td:nth-child(2) { font: var(--t-plate); font-stretch: 85%; letter-spacing: var(--track-name); text-transform: uppercase; }
+.board-table td:nth-child(3) { font: var(--t-number); font-stretch: 85%; font-size: 1.125rem; }
+.board-table button { font-size: 0.75rem; }
+#board-status, #local-best { font: var(--t-small); color: var(--text-2); }
+
+/* ---- Settings ---- */
+.row-text { display: grid; gap: 0.2em; }
+.row .row-name { font: var(--t-plate); font-stretch: 85%; font-size: 1rem; letter-spacing: var(--track-name); text-transform: uppercase; color: var(--text-1); }
+.row small { font: var(--t-caption); font-size: 0.8125rem; color: var(--text-2); max-width: 32ch; }
+.row > span { font-weight: inherit; }
+.row:last-of-type { border-bottom: 1px solid var(--line); }
+.card.small .row + .actions { margin-top: 1.2em; }
+
+/* ---- How to play: six plates ---- */
+.how-card { max-width: 780px; }
+.how-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.how-step {
+  display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start;
+  padding: 12px 14px; border-radius: 8px;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.14));
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.55), inset 0 -1px 0 rgb(255 236 200 / 0.05), 0 1px 0 rgb(255 236 200 / 0.07);
+}
+.how-step p { font: var(--t-small); color: var(--text-2); margin: 0; }
+.how-step b { color: var(--text-1); font-weight: 600; }
+.how-step h3 { margin-bottom: 0.25em; }
+.how-art { display: grid; place-items: center; min-height: 56px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--ore) 20%, transparent), transparent 70%); }
+.how-art .how-icon { width: 52px; height: 52px; object-fit: contain; color: var(--charge-paper); filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.6)); }
+.how-art .how-icon .band { fill: var(--band); }
+.how-art.kit { display: flex; justify-content: center; align-items: center; }
+.how-art.kit .how-icon { width: 34px; height: 34px; margin: 0 -5px; color: var(--brass); }
+.how-art.keys { gap: 2px; }
+.how-art.keys span { display: flex; gap: 2px; }
+.how-art.keys kbd { min-width: 1.5em; font-size: 0.8rem; }
+.how-art .flames { height: auto; font-size: 1.6rem; }
+.how-icon.cave .edge { fill: color-mix(in srgb, var(--danger) 45%, transparent); stroke: var(--danger); stroke-width: 1.5; }
+.how-icon.cave .safe { fill: color-mix(in srgb, var(--panel) 80%, var(--ore)); stroke: rgb(0 0 0 / 0.5); }
+.how-icon.cave .you { fill: var(--lantern); }
+.how-icon.chain .link { fill: none; stroke: var(--brass); stroke-width: 3; }
+.how-icon.chain .tick { fill: none; stroke: var(--lantern); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.how-step.points { grid-column: 1 / -1; grid-template-columns: 1fr; }
+.points-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; margin: 0.2em 0 0; }
+.points-list div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0.3em 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.points-list dt { font: var(--t-small); color: var(--text-2); }
+.points-list dd { margin: 0; font: var(--t-plate); font-stretch: 85%; font-size: 1rem; letter-spacing: 0.02em; color: var(--ore); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.how-card .actions { justify-content: flex-end; }
+
+/* ---- Side cards: the board dims and softens behind them ---- */
+#pause, #how, #board-panel, #settings, #results {
+  background: radial-gradient(ellipse at center, rgb(10 8 6 / 0.5), rgb(10 8 6 / 0.82));
+  backdrop-filter: blur(3px) saturate(0.7);
+}
+
+/* ---- HUD ---- */
+.hud-label { font: var(--t-label); font-stretch: 85%; font-size: 0.6875rem; letter-spacing: 0.1em; color: var(--text-2); }
+.crew-you, .crew-vs { font: var(--t-label); font-stretch: 85%; font-size: 0.625rem; letter-spacing: 0.1em; color: var(--text-2); }
+.crew-state { font: var(--t-label); font-stretch: 85%; font-size: 0.625rem; letter-spacing: 0.1em; }
+.hud [data-tip] { cursor: help; }
+.hud button[data-tip] { cursor: pointer; }
+
+/* ---- Small screens ---- */
+@media (max-width: 560px) {
+  .card h2 { font-size: 1.75rem; }
+  .tagline { font: var(--t-small); margin: 0.6em 0 0.9em; }
+  .cast .who b { font-size: 0.9375rem; }
+  .cast .who small { font-size: 0.6875rem; line-height: 1.25; hyphens: none; }
+  /* The row of Knockers fades at its edge, so it reads as a row that scrolls. */
+  .cast { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+  .hud-label { font-size: 0.625rem; letter-spacing: 0.06em; }
+  .how-grid { grid-template-columns: 1fr; gap: 8px; }
+  .how-step { grid-template-columns: 64px 1fr; padding: 10px 12px; }
+  .how-art.kit .how-icon { width: 26px; height: 26px; margin: 0 -3px; }
+  .how-art .how-icon { width: 44px; height: 44px; }
+  .points-list { grid-template-columns: 1fr; }
+  .how-card .actions { justify-content: stretch; }
+  .how-card .actions button { flex: 1 1 100%; }
+  .title-card .actions.links button { min-height: 44px; font-size: 0.8125rem; }
+  .row small { max-width: none; }
+}
+@media (min-width: 561px) and (max-height: 920px) {
+  .how-step { padding: 10px 12px; }
+  .how-card .lede { margin-bottom: 0.8em; }
+  .how-card .hint { margin-top: 0.7em; }
+}
+@media (max-height: 500px) {
+  .card h2 { font-size: 1.5rem; }
+  .lede { margin-bottom: 0.6em; }
+}
