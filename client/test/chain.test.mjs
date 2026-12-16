@@ -59,12 +59,12 @@ const noSleep = async () => {};
 const chainWith = (state, wallet, opts = {}, s = net) =>
   new Chain(s, nodeFor(state).fetch, { wallet, sleep: noSleep, ...opts });
 
-test("the shipped settings point at the live testnet realm, no placeholder", async () => {
+test("the shipped settings point at the live mainnet realm, no placeholder", async () => {
   let called = false;
   const c = new Chain(settings, () => (called = true));
   assert.equal(c.online, true);
-  assert.equal(settings.chainId, "onyx-1");
-  assert.equal(realmPathOf(settings), "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1");
+  assert.equal(settings.chainId, "gnoland-1");
+  assert.equal(realmPathOf(settings), "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock");
   assert.equal(called, false); // construction alone never calls out
   // An explicitly offline build still refuses before touching the network.
   const off = new Chain({ ...settings, network: "offline", rpc: "", chainId: "", namespace: "", realmPath: "" }, () => (called = true));

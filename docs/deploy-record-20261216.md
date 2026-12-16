@@ -1,9 +1,8 @@
 # Deploy record — 16 December 2026
 
-Red Knock is live on the Gno.land **Onyx testnet** and submitted to the
-Gnome Tavern hackathon. Mainnet is pending and must be deployed, with its
-link added at the top of the Build Details, before **18 December 2026,
-01:00 UTC**.
+Red Knock is live on the Gno.land **Onyx testnet**, deployed to
+**mainnet (`gnoland-1`) on 16 December 2026**, and submitted to the
+Gnome Tavern hackathon. Entries close **18 December 2026, 01:00 UTC**.
 
 ## Live links
 
@@ -115,3 +114,32 @@ The hosted client now points at the v1 realm
 (`realmPath .../redknock/v1` in settings.js). Still to prove live: a
 real run saved through Adena (two approvals for a long run) — needs the
 wallet owner's approval. Mainnet remains pending Amber's go.
+
+## Mainnet deployment (gnoland-1) — 16 December 2026 ~23:27 UTC
+
+Deployed from private main `789db6c` via `scripts/prepare-deploy.sh`
+(clean v0 paths), simulate-then-send each, same deployer key/namespace
+`g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz`. Balance before: 50 GNOT,
+sequence 0. Fees only charged at inclusion (0.34 GNOT total); storage
+deposits are taken at GPAS enabling, capped by `-max-deposit`.
+
+| Package | Path | Height | Gas used | Tx |
+| --- | --- | --- | --- | --- |
+| engine | `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/engine/v0` | 2335807 | 159,321,917 | `J8yQQ5x3V3qLQBXw1JE1OpOetgYo8WNBgFH4FXuPSXE=` |
+| board | `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/board/v0` | 2335813 | 24,726,661 | `AgW4FSMhjS5Xb396m86IuJZgtSDPyJk0M6aaCU1y8hs=` |
+| realm | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` | 2335818 | 60,905,267 | `+uoFya4Lvbv3nQbr4i7PFwfyv+8/3qf/AdhwZVv3lzI=` |
+
+Mainnet runs the inert code-submission policy: `MsgAddPackage` parks each
+package (`vm/qpkgmeta_json` status `inert`) and GPAS enables it after
+checks. GPAS (<https://gpas.gno.land/>): engine and board **passed**,
+enabling at 2026-12-17T00:27:04Z / 00:27:31Z; realm in review queue at
+last check. Until enabling, gnoweb 404s and `vm/qeval` returns
+InvalidPkgPath — the parked state, not a failed deploy. Balance after
+inclusion: 49,660,000ugnot, sequence 3.
+
+Hosted client settings flipped to mainnet (`gnoland-1`,
+`https://rpc.gno.land:443`, realmPath `.../redknock`).
+
+Still to prove live: realm enabled + DayInfo/leaderboard reads, forged
+tape refused on mainnet, and a real run saved through Adena (Amber's
+wallet approval). Flags for Claude: `docs/FLAGS-CLAUDE-20261216.md`.

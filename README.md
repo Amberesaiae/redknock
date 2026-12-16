@@ -41,14 +41,14 @@
 | 🎮 **Play it** | <https://amberesaiae.github.io/redknock/>: keyboard or touch, no wallet needed to play |
 | 🏆 **Leaderboard on chain** | <https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1>: the realm's own page on Gno.land's Onyx testnet |
 | ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` on Onyx (chain `onyx-1`) |
-| 🌍 **Mainnet** | Not deployed yet. It goes to `gnoland-1` with the same key before **18 December 2026, 01:00 UTC** |
+| 🌍 **Mainnet** | <https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>: realm `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` on `gnoland-1`, deployed 16 December 2026 (GPAS enabling) |
 | 🎬 **Demo video** | <https://amberesaiae.github.io/redknock/red-knock-live.mp4>: 37 seconds of live play |
 | 🏁 **DoraHacks build** | <https://dorahacks.io/build/54819>: submitted 16 December 2026, 00:53 UTC, under review |
 
 Every package path, transaction hash, block height and gas figure from the testnet deploy is in the [deploy record](docs/deploy-record-20261216.md).
 
 > [!NOTE]
-> **Live on testnet v1.** The hosted client points at the v1 realm with the two-part save (long runs save in two Adena approvals so replay fits the block gas limit). Mainnet goes out before 18 December 2026, 01:00 UTC; the plan is in [docs/mainnet-plan-20261216.md](docs/mainnet-plan-20261216.md).
+> **Live on mainnet.** The hosted client points at the mainnet realm with the two-part save (long runs save in two Adena approvals so replay fits the block gas limit). Testnet v1 remains live on Onyx beside it.
 
 ---
 
@@ -155,8 +155,8 @@ go run ./cmd/rk play -seed 4 -tape "$(sed -n 's/^tape //p' engine/testdata/golde
 | ✅ Parity | The browser build matches native Go tick by tick on every golden run and on generated runs |
 | ✅ Testnet | Live on Onyx, with the hosted client connected to it |
 | ⛽ Gas | A full run's replay went from 8.2 to 2.56 billion gas in `gno test` with every score unchanged. On a real node one transaction still needs 2.96 billion of the 3 billion block limit, so a full run is saved in **two parts of 1.47 to 1.64 billion gas each**, measured on gno's in-memory node across a restart ([realm spec 4.12](docs/foundations/04-realm.md#412-saving-a-long-run-in-two-parts)) |
-| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet deploy is still pending |
-| 🔜 Mainnet | Not deployed yet; due before 18 December 2026, 01:00 UTC |
+| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet deployed 16 December 2026 |
+| 🌍 Mainnet | Deployed 16 December 2026 on `gnoland-1`; see deploy record |
 
 <a id="quick-start"></a>
 
@@ -271,7 +271,7 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 - **Single player against house bots** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
 - **The daily seed is public, so the daily board is a solver contest.** Anyone can compute today's mine, search offline for a perfect input log and submit it, and that run is valid. Nothing of value is won, so we say so plainly instead of pretending the seed is secret ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
 - **A real run saved through Adena has not been proven live yet.** The two-part save is proven on gno's in-memory node and deployed on testnet (`.../redknock/v1`); a real Adena save against it is still to be proven. On the live realm, refusal has been checked read-only, with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
-- **Mainnet is not deployed yet.**
+- **Mainnet is deployed** (16 December 2026); a real Adena save on mainnet is still to be shown.
 
 <a id="contributing"></a>
 
