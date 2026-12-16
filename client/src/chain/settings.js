@@ -12,16 +12,16 @@
 export const settings = Object.freeze({
   // ---- OWNER-FILL: the deploy decision (decision 0007) ----
   /** "offline", or a name shown in the UI such as "testnet". */
-  network: "offline",
+  network: "testnet",
   /** JSON-RPC address of a Gno node, e.g. "https://rpc.<network>.gno.land". Empty = offline. */
-  rpc: "",
+  rpc: "https://rpc.onyx.testnets.gno.land:443",
   /** Chain id the wallet must be on, e.g. "test11" or "gnoland1". Empty = offline. */
-  chainId: "",
+  chainId: "onyx-1",
   /**
    * The namespace the deployer controls: a registered name or their g1…
    * address (decision 0007). Empty = not configured. Never guessed.
    */
-  namespace: "",
+  namespace: "g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz",
   /**
    * Full realm path, e.g. "gno.land/r/<namespace>/redknock". Leave empty to
    * derive it from `namespace`; set it only if the deployed path differs.
@@ -32,7 +32,7 @@ export const settings = Object.freeze({
    * page carries its own copy (`clientURL` in render.gno); this one is not
    * required for the client itself to read or save.
    */
-  clientURL: "",
+  clientURL: "https://amberesaiae.github.io/redknock/",
 
   // ---- Gas and fee (see gno.js estimateSubmit) ----
   /**
