@@ -25,7 +25,7 @@ function fakeNode(handler) {
     const expr = Buffer.from(body.params.data, "base64").toString();
     calls.push(expr);
     const value = handler(expr);
-    const val = JSON.stringify([{ V: { "@type": "/gno.StringValue", value } }]);
+    const val = JSON.stringify({ results: [{ T: { "@type": "/gno.PrimitiveType", value: "16" }, V: { "@type": "/gno.StringValue", value } }] });
     return { ok: true, json: async () => ({ result: { response: { ResponseBase: { Data: Buffer.from(val).toString("base64") } } } }) };
   };
   return { fetch, calls };
@@ -59,19 +59,23 @@ const noSleep = async () => {};
 const chainWith = (state, wallet, opts = {}, s = net) =>
   new Chain(s, nodeFor(state).fetch, { wallet, sleep: noSleep, ...opts });
 
-test("the shipped settings are offline and the client refuses to call out", async () => {
+test("the shipped settings point at the live testnet realm, no placeholder", async () => {
   let called = false;
   const c = new Chain(settings, () => (called = true));
-  assert.equal(c.online, false);
-  assert.equal(c.config.offline, true);
-  assert.equal(realmPathOf(settings), ""); // no placeholder namespace shipped
-  await assert.rejects(c.dayInfo(), OfflineError);
-  await assert.rejects(c.submit({ day: 1, tape: "a", score: 0 }), OfflineError);
+  assert.equal(c.online, true);
+  assert.equal(settings.chainId, "onyx-1");
+  assert.equal(realmPathOf(settings), "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock");
+  assert.equal(called, false); // construction alone never calls out
+  // An explicitly offline build still refuses before touching the network.
+  const off = new Chain({ ...settings, network: "offline", rpc: "", chainId: "", namespace: "", realmPath: "" }, () => (called = true));
+  assert.equal(off.online, false);
+  await assert.rejects(off.dayInfo(), OfflineError);
+  await assert.rejects(off.submit({ day: 1, tape: "a", score: 0 }), OfflineError);
   assert.equal(called, false);
 });
 
 test("half-filled or placeholder config reports not configured, never a placeholder realm", async () => {
-  const half = { ...settings, rpc: "https://node.invalid" };
+  const half = { ...settings, rpc: "https://node.invalid", chainId: "", namespace: "", realmPath: "" };
   const v = validateSettings(half);
   assert.equal(v.online, false);
   assert.match(v.problems.join(" "), /chainId is not configured/);
@@ -102,9 +106,14 @@ test("a node failure inside an HTTP 200 answer is an error", () => {
 });
 
 test("string results are read from qeval_json typed values", () => {
-  const text = JSON.stringify([{ T: { "@type": "/gno.PrimitiveType", value: "16" }, V: { "@type": "/gno.StringValue", value: '{"day":3}' } }]);
-  assert.equal(stringResult(text), '{"day":3}');
+  const inner = { T: { "@type": "/gno.PrimitiveType", value: "16" }, V: { "@type": "/gno.StringValue", value: '{"day":3}' } };
+  // Live Onyx shape (2026-12-16): wrapped in {"results":[...]}.
+  assert.equal(stringResult(JSON.stringify({ results: [inner] })), '{"day":3}');
+  assert.equal(stringResult(JSON.stringify({ results: [{ ...inner, V: { "@type": "/gno.StringValue", value: "[]" } }] })), "[]");
+  // Older bare-array shape still accepted.
+  assert.equal(stringResult(JSON.stringify([inner])), '{"day":3}');
   assert.throws(() => stringResult("[]"));
+  assert.throws(() => stringResult('{"results":[]}'));
 });
 
 test("reads go to the configured node with the realm path", async () => {

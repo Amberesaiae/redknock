@@ -12,6 +12,7 @@ func TestParsePath(t *testing.T) {
 	}{
 		{"", Path{Kind: PathToday}},
 		{"?x=1", Path{Kind: PathToday}},
+		{"home", Path{Kind: PathToday}},
 		{"how", Path{Kind: PathHow}},
 		{"day/20800", Path{Kind: PathDay, Day: 20800}},
 		{"day/", Path{Kind: PathNotFound}},

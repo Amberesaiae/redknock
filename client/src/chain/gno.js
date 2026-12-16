@@ -20,6 +20,9 @@ import { withTimeout, TimeoutError } from "../timeout.js";
 
 export { TimeoutError };
 
+/** Official Adena extension listing (verified 2026-12-16 via onbloc/adena-wallet README). */
+export const ADENA_INSTALL_URL = "https://chromewebstore.google.com/detail/adena/oefglhbffgfkcpboeackfgdagmlnihnh";
+
 export class OfflineError extends Error {
   constructor(message = "Saving to the chain is not switched on in this build.") {
     super(message);
@@ -101,11 +104,15 @@ export function abciData(json) {
 }
 
 /**
- * vm/qeval_json answers with an array of typed values; our read functions
- * each return one string, whose text is at V.value.
+ * vm/qeval_json answers with {"results":[typed values]} on the live Onyx
+ * node (verified 2026-12-16: LeaderboardJSON(20803) ->
+ * {"results":[{"T":{...},"V":{"@type":"/gno.StringValue","value":"[]"}}]}).
+ * Older nodes answered with the bare array; accept both. Our read
+ * functions each return one string, whose text is at V.value.
  */
 export function stringResult(text) {
-  const vals = JSON.parse(text);
+  const parsed = JSON.parse(text);
+  const vals = Array.isArray(parsed) ? parsed : parsed?.results;
   const v = Array.isArray(vals) ? vals[0]?.V : undefined;
   if (!v || v["@type"] !== "/gno.StringValue" || typeof v.value !== "string") {
     throw new Error("node: expected one string result");
@@ -230,7 +237,12 @@ export class Chain {
   async connect() {
     this.requireOnline();
     const w = this.wallet;
-    if (!w) throw new Error("Adena is not installed in this browser.");
+    if (!w) {
+      const e = new Error("Adena is not installed in this browser. Install the Adena wallet extension, create or import an account, switch it to " + this.s.chainId + ", then come back and save — your run stays kept on this device until then.");
+      e.code = "adena-missing";
+      e.installURL = ADENA_INSTALL_URL;
+      throw e;
+    }
     const ms = this.s.walletConnectTimeoutMs ?? defaults.walletConnectTimeoutMs;
     const est = await withTimeout(() => w.AddEstablish("Red Knock"), ms, "Adena");
     if (est?.status === "failure" && est?.type !== "ALREADY_CONNECTED") {

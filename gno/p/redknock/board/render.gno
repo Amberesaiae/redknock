@@ -50,7 +50,8 @@ func ParsePath(path string) Path {
 		}
 	}
 	switch {
-	case n == 1 && parts[0] == "":
+	case n == 1 && (parts[0] == "" || parts[0] == "home"):
+		// gnoweb links the realm home as ":home"; that is today, not a 404.
 		return Path{Kind: PathToday}
 	case n == 1 && parts[0] == "how":
 		return Path{Kind: PathHow}
