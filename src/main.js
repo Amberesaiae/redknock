@@ -154,7 +154,9 @@ async function boot() {
       }
       S.day = info.day;
       S.daySeed = info.seed >>> 0;
+      S.connected = true;
     } catch (e) {
+      S.connected = false;
       console.warn("[redknock] could not read the day from the realm; using this device's clock", e);
     }
   }
@@ -476,6 +478,14 @@ async function boot() {
         preparedSave = null;
         save.textContent = "Price it again"; // re-prices first; never a blind resend
         note.textContent = e.message;
+      } else if (e.code === "adena-missing") {
+        note.textContent = `Not saved yet: ${e.message} `;
+        const a = document.createElement("a");
+        a.href = e.installURL;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "Install Adena";
+        note.append(a, document.createTextNode(" — then reload this page and save again."));
       } else {
         note.textContent = e instanceof OfflineError ? e.message : `Not saved: ${e.message}`;
       }
@@ -525,7 +535,7 @@ async function boot() {
     }
     $("open-board").textContent = chain.online ? "Leaderboard" : "Leaderboard (offline build)";
     $("foot").textContent = chain.online
-      ? `Rules v${rules.version} · ${chainSettings.network} · realm ${chain.realmPath}`
+      ? `Day ${S.day} · ${S.connected ? `connected to ${chainSettings.network}` : `${chainSettings.network} unreachable — using this device's clock`} · Rules v${rules.version} · realm ${chain.realmPath}`
       : chain.config.offline
         ? `Rules v${rules.version} · offline build: runs are played and checked here and kept on this device.`
         : `Rules v${rules.version} · chain not configured (${chain.config.problems.join("; ")}); playing offline.`;
