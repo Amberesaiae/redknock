@@ -131,8 +131,9 @@ fills = {
     "clientURL": client_url,
 }
 version = os.environ.get("VERSION", "")
-if version and version != "v0":
-    fills["realmPath"] = f"gno.land/r/{ns}/redknock/{version}"
+# Always fill realmPath: the shipped settings may point at a versioned
+# testnet realm, and a mainnet copy must not inherit it.
+fills["realmPath"] = f"gno.land/r/{ns}/redknock" + (f"/{version}" if version and version != "v0" else "")
 for key, value in fills.items():
     text, n = re.subn(rf'(?m)^(\s*{key}: )"[^"]*"', rf'\g<1>"{value}"', text, count=1)
     if n != 1:
