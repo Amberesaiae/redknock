@@ -1,0 +1,5 @@
+# Gnome models
+
+The nine Knockers as glTF binary (`.glb`), exported by [tools/blender-gnomes](../../tools/blender-gnomes/README.md): the six lads on 13 Dec, the three ladies (Hazel, Nell, Wren) on 14 Dec. Each has one skin (bones root, spine, head, arm_up/arm_lo/hand .L/.R, foot .L/.R) and face shape keys (brows: angry, worried, raised, low; mouth: smile, laugh, frown, grimace, oh, smirk). Each file is two skinned meshes, body (about 12,000 triangles) and face (476 triangles with the shape keys), sharing one material whose colours are baked into the vertices, skin blush included. About 460 KB each, about 155 KB gzip; two draw calls a gnome. The ladies carry long hair and lips: body about 13,500 triangles (the export allows 1,500 more for a long-hair look, since the hair is their outline as the beard is for the lads), face 764 triangles with the lips, about 535 KB each.
+
+What the game copy leaves out, and the concept renders keep: cloth noise, bump, sheen, glow on eye glints and lamp lenses, and moving eyelids. Made by us; no outside assets.

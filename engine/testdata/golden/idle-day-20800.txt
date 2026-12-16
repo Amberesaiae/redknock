@@ -1,0 +1,6 @@
+seed 2524105436
+tape a1517
+score 0
+ticks 1517
+end 2
+hash 2596516690

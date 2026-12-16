@@ -1,0 +1,6 @@
+# client/src/chain/ — the only network and wallet code
+
+- `settings.js` ships **offline** (owner-fill `rpc`/`chainId`/`namespace`/`realmPath`/`clientURL` empty): the client makes no network call at all, and a half-filled block reports "not configured" instead of using a placeholder namespace. Filling it in is a deploy decision taken by Esaiae (decision 0007). Do not fill it in, and do not add another place that reads a network address.
+- `gno.js` reads the realm with `abci_query` and sends `SubmitRun` through Adena's `DoContract`. It never holds or asks for a key; the player approves every send in their wallet, after `prepareSubmit` has shown the estimated gas/fee.
+- Gas: simulate-then-send is the design (decision 0008), but no simulation API shape is documented in this repo, so `gno.js` takes an injected `simulate` function and otherwise falls back to the measured SubmitRun range (2.08–2.39B gas, `gno test` 14 Dec) plus a 15% margin. Wire the real simulator only once verified on testnet; never invent an endpoint.
+- Wallet success is not confirmation: `submit` polls `PlayerJSON`/`LeaderboardJSON` (bounded) and resolves only when the realm shows the run; on `UnconfirmedError` the caller keeps the pending run. Every RPC/wallet wait is time-bounded (`../timeout.js`).

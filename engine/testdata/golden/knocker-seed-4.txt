@@ -1,0 +1,6 @@
+seed 4
+tape ab2a7d2bg2ea3d2aedid3idid2ie2jd7b5c2hcd7jd4ce25ja4c2hc2hc4e9c12a4b11d18c12hc2gb7je13d4chc4hc3a4c2hc6bec4a10e6jea6b3e2d5e7b3a6e2d10e9d11e3d7e3je3je12a6hc3e12b6je12je2
+score 30
+ticks 386
+end 2
+hash 327706877

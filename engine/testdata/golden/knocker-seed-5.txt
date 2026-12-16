@@ -1,0 +1,6 @@
+seed 5
+tape a8b5gb4je4jea4ec6e7b3gb13d6e4b2a3e10c2d8i2d17eje6c2d3c4fa4e2a11c5hc8e7je8a9c4je4c3d3a4fafc4a7e7jej2e7b8d11e6b11c3ec3gbgcid5b3a7da6fa4e14ad10fa2e2
+score 20
+ticks 344
+end 2
+hash 2205757578

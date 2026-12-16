@@ -1,0 +1,6 @@
+seed 1
+tape a2385
+score 0
+ticks 2385
+end 2
+hash 4104292783

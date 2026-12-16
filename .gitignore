@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+# The pinned three.js keeps its own build/ folder (decision 0009)
+!client/vendor/three/build/
+.env
+*.log
+.DS_Store
+# Built by scripts/build-wasm.sh; never committed (conventions 8.4)
+client/wasm/rules.wasm
+client/wasm/wasm_exec.js
+client/wasm/GO_VERSION
+.realmcheck/
+__pycache__/
+# Blender scratch renders (finished ones are copied to docs/concepts/characters)
+tools/blender-gnomes/out/

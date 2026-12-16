@@ -1,0 +1,6 @@
+seed 2540883055
+tape a3b9a5fa8e6afa16b4gb7dad4b14da5fafc6ha3d2c9hc13a5b2gb12db18chc5d11b5gbfa4e7d2id3a5e12de5jc5d2b2ed6cac5a2b2a3e2b4gbd3id15a2b6
+score 30
+ticks 297
+end 2
+hash 646430906

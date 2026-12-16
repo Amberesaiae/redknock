@@ -1,0 +1,3 @@
+# client/src/input/ — keys to input symbols
+
+One symbol per tick: the newest held direction plus 5 if a charge was asked for since the last tick (`docs/foundations/02-rules-spec.md`). Direction presses latch like place does: a tap between frames wins exactly one tick, then whatever is still held resumes. Held directions are tracked per physical source (key code, touch pointer), so ArrowUp + W hold "up" together and releasing one leaves the other. The touch pad in `ui/screens.js` calls the same `pressDir`, `releaseDir` and `place`, passing its pointer id as the source. Key repeat is ignored; blur/hide clears held and latched input. Tested in `test/keys.test.mjs`.

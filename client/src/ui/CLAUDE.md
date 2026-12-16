@@ -1,0 +1,5 @@
+# client/src/ui/ — the page around the board
+
+- `screens.js` shows one card at a time, the HUD, the banner, the Knocker picker, the leaderboard table and the touch pad. Element ids match `client/index.html`; change both together.
+- `prefs.js` keeps settings, the chosen Knocker and each day's best on the device. It checks whatever storage returns. Nothing stored here counts for a score.
+- Words on cards are plain and short. Offline, say plainly that saving is not switched on; never imply a run was saved when it was not.

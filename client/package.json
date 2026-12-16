@@ -1,0 +1,9 @@
+{
+  "name": "redknock-client",
+  "private": true,
+  "type": "module",
+  "description": "Static client: no dependencies and no build step. Tests use node:test only.",
+  "scripts": {
+    "test": "node --import ./test/three-register.mjs --test test/*.test.mjs"
+  }
+}
