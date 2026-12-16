@@ -134,7 +134,7 @@ func (pg *Page) TodayPage(d *Day, notFound bool) string {
 	out += "## Top " + Itoa(TopN) + "\n\n" + pg.table(d) + "\n"
 	out += "## Play\n\n"
 	if pg.ClientURL != "" {
-		out += "[Play in your browser](" + pg.ClientURL + "). Practice is free; saving a run takes one wallet approval.\n\n"
+		out += "[Play in your browser](" + pg.ClientURL + "). Practice is free; saving a run takes one wallet approval, or two for a run longer than a minute.\n\n"
 	} else {
 		out += "The browser client is not linked yet.\n\n"
 	}

@@ -36,6 +36,8 @@ The engineering contract. Every file in the code follows these pages.
 | Doc | What you'll find |
 |---|---|
 | [deploy-runbook.md](deploy-runbook.md) | The ordered deploy: prepare a copy, publish engine, board and realm, smoke tests, mainnet, rollback |
+| [dorahacks/](dorahacks/README.md) | The Gnome Tavern entry text, field by field, and its gallery pictures |
+| [mainnet-plan-20261216.md](mainnet-plan-20261216.md) | The mainnet deploy plan: paths, GNOT, commands, smoke tests, what to do if a step fails |
 | [deploy-record-20261216.md](deploy-record-20261216.md) | The 16 December 2026 testnet deploy: paths, transactions, gas and the live checks |
 
 ## 🎨 The world and the look

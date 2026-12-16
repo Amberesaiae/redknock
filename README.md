@@ -40,7 +40,7 @@
 |---|---|
 | 🎮 **Play it** | <https://amberesaiae.github.io/redknock/>: keyboard or touch, no wallet needed to play |
 | 🏆 **Leaderboard on chain** | <https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1>: the realm's own page on Gno.land's Onyx testnet |
-| ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` on Onyx (chain `onyx-1`) |
+| ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` on Onyx (chain `onyx-1`) |
 | 🌍 **Mainnet** | Not deployed yet. It goes to `gnoland-1` with the same key before **18 December 2026, 01:00 UTC** |
 | 🎬 **Demo video** | <https://amberesaiae.github.io/redknock/red-knock-live.mp4>: 37 seconds of live play |
 | 🏁 **DoraHacks build** | <https://dorahacks.io/build/54819>: submitted 16 December 2026, 00:53 UTC, under review |
@@ -48,7 +48,7 @@
 Every package path, transaction hash, block height and gas figure from the testnet deploy is in the [deploy record](docs/deploy-record-20261216.md).
 
 > [!NOTE]
-> **Fresh in this repo, not yet on the hosted page.** The newest client work lives here and goes out with the next publish: snappier movement (the player is drawn with no tick of lag, and quick taps are carried until they count), clearer gnomes (one crew shape each at their feet, a small marker over you, and each Knocker with a walk and fidgets of their own), a short note when you grab kit, the four crews in the top bar, and a cheaper renderer with the same look. The rules did not change, so scores and tapes are the same on both.
+> **Live on testnet v1.** The hosted client points at the v1 realm with the two-part save (long runs save in two Adena approvals so replay fits the block gas limit). Mainnet goes out before 18 December 2026, 01:00 UTC; the plan is in [docs/mainnet-plan-20261216.md](docs/mainnet-plan-20261216.md).
 
 ---
 
@@ -271,7 +271,7 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 - **Single player against house bots** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
 - **The daily seed is public, so the daily board is a solver contest.** Anyone can compute today's mine, search offline for a perfect input log and submit it, and that run is valid. Nothing of value is won, so we say so plainly instead of pretending the seed is secret ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
 - **A real run saved through Adena has not been proven live yet.** The two-part save is proven on gno's in-memory node and deployed on testnet (`.../redknock/v1`); a real Adena save against it is still to be proven. On the live realm, refusal has been checked read-only, with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
-- **Mainnet is not deployed yet**, and the newest client work above is not on the hosted page yet.
+- **Mainnet is not deployed yet.**
 
 <a id="contributing"></a>
 

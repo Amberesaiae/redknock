@@ -76,6 +76,8 @@ EXCLUDE=(
   'docs/go-engines.md'
   'docs/3d-front-end.md'
   'docs/ui-polish.md'
+  'docs/DORAHACKS-DETAILS-DRAFT.md'
+  'docs/FRIDAY-DEPLOY-CHECKLIST.md'
 )
 
 mkdir -p "$OUT"
