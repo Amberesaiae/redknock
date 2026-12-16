@@ -9,7 +9,17 @@ import * as THREE from "three";
 import { Cell, Kit, charge } from "../sim/snapshot.js";
 import { boardToWorld } from "./scene.js";
 import { buildScenery } from "./scenery.js";
-import { barrel, beamTexture, surfaceTexture, flameTexture, glowTexture, kitShapes, knockCharge, looksRandom, rock, roundedBox } from "./shapes.js";
+import { settleInstanceColours, trimShadowCasters } from "./perf.js";
+import { barrel, beamTexture, contactTexture, surfaceTexture, flameTexture, glowTexture, kitShapes, knockCharge, looksRandom, rock, rockBlock, roundedBox } from "./shapes.js";
+
+/**
+ * How solid squares fill their square (play verdict: the mine looked spaced
+ * out, small round rocks with floor showing all round them). Breakable rock
+ * is a chunky block most of a square across, barrels are fatter, pillars
+ * wider, and every solid square sits in a soft dark footprint, so the mine
+ * reads dense and grounded while the floor lanes between still show.
+ */
+export const BLOCK = Object.freeze({ rock: 0.92, rockHeight: 0.8, barrelRadius: 0.42, pillar: 0.9, pillarCap: 0.98 });
 
 /** One instanced mesh that is refilled from scratch each frame. */
 class Layer {
@@ -45,7 +55,11 @@ class Layer {
 
 const stone = (opts = {}) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...opts });
 const additive = (map, opts = {}) =>
-  new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, ...opts });
+  // forceSinglePass: a transparent double-sided material is otherwise drawn
+  // twice (back faces, then front) with its shader choice redone both times,
+  // every frame. Added light with no depth writes sums the same in any order,
+  // so one pass looks identical.
+  new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, forceSinglePass: true, ...opts });
 
 export class Board {
   /**
@@ -78,12 +92,16 @@ export class Board {
     this.hot = new THREE.Color(1, 0.85, 0.55);
     this.c = new THREE.Color();
     this.up = new THREE.Vector3(0, 1, 0);
+    this.chA = {}; // charge readers reused every frame
+    this.chB = {};
 
     this.mat = {
       floor: stone({ roughness: 0.95 }),
       wall: stone(),
       pillar: stone(),
       rock: stone({ roughness: 0.88 }),
+      // Breakable rock blocks: light baked into vertex colours, chipped facets.
+      block: stone({ roughness: 0.9, vertexColors: true, flatShading: true }),
       ore: new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, emissiveIntensity: 1.6 }),
       // Flat shading turns the lathe's fourteen sides into visible staves.
       barrel: stone({ roughness: 0.72, flatShading: true }),
@@ -112,6 +130,8 @@ export class Board {
       spark: additive(glowTexture(), { depthTest: false }),
       warn: additive(glowTexture(), { opacity: 1 }),
       shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+      // The soft dark footprint under every solid square (no shadow pass).
+      contact: new THREE.MeshBasicMaterial({ color: 0x000000, map: contactTexture(), transparent: true, opacity: 0.62, depthWrite: false }),
     };
     // Surface detail made in code: every block, barrel and rock catches the
     // light on chips, cracks and grain instead of reading as flat plastic.
@@ -127,6 +147,7 @@ export class Board {
     dress(this.mat.pillar, tex.wall, 2.4);
     dress(this.mat.pillarCap, tex.stone, 1.6);
     dress(this.mat.rock, tex.rock, 3);
+    dress(this.mat.block, tex.rock, 2.6);
     dress(this.mat.barrel, tex.wood, 1.6);
     dress(this.mat.timber, tex.wood, 1.2);
     dress(this.mat.paper, tex.paper, 0.8);
@@ -145,7 +166,7 @@ export class Board {
     const n = this.squares;
     const ch = knockCharge();
     const kit = kitShapes();
-    const brl = barrel(sz.barrelHeight, 0.36);
+    const brl = barrel(sz.barrelHeight, BLOCK.barrelRadius);
     const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const cross = (() => {
       const a = new THREE.PlaneGeometry(0.95, 1.1).translate(0, 0.55, 0);
@@ -158,13 +179,13 @@ export class Board {
     })();
     this.chargeSparkAt = ch.sparkAt;
     this.layers = {
-      rock: new Layer(rock(0.86, 11, 2), this.mat.rock, n, { colours: true }),
-      ore: new Layer(rock(0.86, 23, 2), this.mat.rock, n, { colours: true }),
+      rock: new Layer(rockBlock(BLOCK.rock, BLOCK.rockHeight, 11), this.mat.block, n, { colours: true }),
+      ore: new Layer(rockBlock(BLOCK.rock, BLOCK.rockHeight, 23), this.mat.block, n, { colours: true }),
       oreGem: new Layer(new THREE.OctahedronGeometry(0.09, 0), this.mat.ore, n * 3),
       barrel: new Layer(brl.body, this.mat.barrel, n, { colours: true }),
       lid: new Layer(brl.lid, this.mat.barrel, n, { colours: true }),
       hoop: new Layer(brl.hoops, this.mat.hoop, n),
-      rubble: new Layer(rock(0.5, 37, 1, 0.6), this.mat.rock, n * 2, { colours: true }),
+      rubble: new Layer(rock(0.62, 37, 1, 0.6), this.mat.rock, n * 2, { colours: true }),
       boulder: new Layer(rock(0.98, 41, 2, 0.95), this.mat.rock, n, { colours: true }),
       falling: new Layer(rock(0.9, 53, 1, 0.95), this.mat.rock, 8, { colours: true }),
       fallShadow: new Layer(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), this.mat.shadow, 8, { shadows: false }),
@@ -184,12 +205,15 @@ export class Board {
       flame: new Layer(cross, this.mat.flame, n, { shadows: false, colours: true }),
       flameFloor: new Layer(plane, this.mat.glow, n, { shadows: false, colours: true }),
       warn: new Layer(plane, this.mat.warn, n, { shadows: false, colours: true }),
+      contact: new Layer(plane, this.mat.contact, n, { shadows: false }),
     };
-    for (const k of ["oreGem", "spark", "flame", "flameFloor", "warn", "kitGlow", "kitRing", "kitBeam", "fallShadow"]) this.layers[k].mesh.castShadow = false;
-    for (const l of Object.values(this.layers)) this.group.add(l.mesh);
+    for (const k of ["oreGem", "spark", "flame", "flameFloor", "warn", "kitGlow", "kitRing", "kitBeam", "fallShadow", "contact"]) this.layers[k].mesh.castShadow = false;
+    this.layerList = Object.values(this.layers); // walked twice a frame: no array per frame
+    for (const l of this.layerList) this.group.add(l.mesh);
     this.layers.flame.mesh.renderOrder = 3;
     this.layers.spark.mesh.renderOrder = 4;
     this.layers.warn.mesh.renderOrder = 1;
+    this.layers.contact.mesh.renderOrder = 1;
     this.layers.kitRing.mesh.renderOrder = 2;
     this.layers.kitBeam.mesh.renderOrder = 3;
   }
@@ -200,7 +224,9 @@ export class Board {
     this.theme = th;
     this.mat.floor.color.set(th.palette.floor);
     this.mat.wall.color.set(th.palette.wall);
-    this.mat.pillar.color.set(th.palette.pillar);
+    // Pillars a step darker than the theme's stone and the rock a step
+    // lighter, so what never breaks and what does part by value at a glance.
+    this.mat.pillar.color.set(th.palette.pillar).multiplyScalar(0.66);
     this.mat.rock.color.set(0xffffff);
     this.mat.barrel.color.set(0xffffff);
     this.mat.moss.color.set(th.palette.moss);
@@ -220,7 +246,7 @@ export class Board {
     this.mat.brass.color.set(core.kit.brass);
     // Caps on the pillars and ring wall catch the light: cut stone that
     // never breaks reads apart from the rough rock that does.
-    this.mat.pillarCap.color.set(th.palette.pillar).multiplyScalar(1.32);
+    this.mat.pillarCap.color.set(th.palette.pillar).multiplyScalar(0.7);
     this.mat.wallCap.color.set(th.palette.wall).multiplyScalar(1.3);
     const glow = core.kitGlow ?? { satchel: core.kit.brass, horn: core.kit.horn, boots: core.kit.horn };
     // Reused across runs: setTheme runs on every attract restart (S3-23).
@@ -340,8 +366,8 @@ export class Board {
     });
     wallCap.castShadow = wallCap.receiveShadow = true;
     wall.castShadow = wall.receiveShadow = true;
-    const pillar = new THREE.InstancedMesh(roundedBox(0.8, sz.pillarHeight - 0.1, 0.8, 0.1, 2), this.mat.pillar, pillars.length);
-    const pillarCap = new THREE.InstancedMesh(roundedBox(0.9, 0.14, 0.9, 0.05, 2), this.mat.pillarCap, pillars.length);
+    const pillar = new THREE.InstancedMesh(roundedBox(BLOCK.pillar, sz.pillarHeight - 0.1, BLOCK.pillar, 0.1, 2), this.mat.pillar, pillars.length);
+    const pillarCap = new THREE.InstancedMesh(roundedBox(BLOCK.pillarCap, 0.14, BLOCK.pillarCap, 0.05, 2), this.mat.pillarCap, pillars.length);
     pillars.forEach((s, i) => {
       boardToWorld(L.W, L.H, s % L.W, Math.floor(s / L.W), pos).y = (sz.pillarHeight - 0.1) / 2 - 0.02;
       const turn = (rnd() - 0.5) * 0.08;
@@ -476,6 +502,10 @@ export class Board {
     g.add(tile, wall, wallCap, pillar, pillarCap, moss, mossTop, mossHang, ground, boulders, grout, this.scenery.group);
     this.static = g;
     this.group.add(g);
+    // Drawing cost only, nothing on screen changes (render/perf.js).
+    settleInstanceColours(this.group);
+    if (this.stage.key) trimShadowCasters(g, this.stage.key);
+    this.stage.warm?.(); // build every shader before it is needed
     this.built = true;
   }
 
@@ -491,7 +521,7 @@ export class Board {
     this.scenery?.tick(time);
     const L = this.L;
     const Ly = this.layers;
-    for (const l of Object.values(Ly)) l.begin();
+    for (const l of this.layerList) l.begin();
     const m = this.m;
     const pos = this.p;
     const q = this.q;
@@ -511,17 +541,27 @@ export class Board {
       const shade = 0.92 + ((h * 7) % 1) * 0.2;
       if (k === Cell.Rock || k === Cell.Ore || k === Cell.Barrel) this.kindBefore[s] = k;
       boardToWorld(L.W, L.H, x, y, pos);
+      // A soft dark footprint under every solid square grounds it.
+      const foot = k === Cell.Rock || k === Cell.Ore ? 1.22 : k === Cell.Pillar ? 1.2 : k === Cell.Barrel ? 1.0 : k === Cell.Filled ? 1.3 : k === Cell.Cracking ? 0.9 : 0;
+      if (foot) {
+        m.compose(p2.set(pos.x, 0.004, pos.z), q.identity(), k3.set(foot, 1, foot));
+        Ly.contact.add(m);
+      }
       switch (k) {
         case Cell.Rock:
         case Cell.Ore: {
-          q.setFromAxisAngle(this.up, turn);
-          m.compose(pos, q, k3.setScalar(1));
+          // Quarter turns only: a block keeps its square footprint.
+          q.setFromAxisAngle(this.up, Math.floor(h * 4) * (Math.PI / 2));
+          m.compose(pos, q, k3.set(1, 0.94 + ((h * 13) % 1) * 0.12, 1));
           (k === Cell.Ore ? Ly.ore : Ly.rock).add(m, col.copy(this.rockColour).multiplyScalar(shade));
           if (k === Cell.Ore) {
-            // Emberstone flecks showing through the rock.
+            // Emberstone flecks showing through the rock's faces.
             for (let j = 0; j < 3; j++) {
               const a = turn + j * 2.1;
-              p2.set(pos.x + Math.cos(a) * 0.3, 0.32 + j * 0.12, pos.z + Math.sin(a) * 0.3);
+              const c = Math.cos(a);
+              const sn = Math.sin(a);
+              const r = 0.43; // out on the boulder's face
+              p2.set(pos.x + c * r, 0.28 + j * 0.15, pos.z + sn * r);
               m.compose(p2, q.setFromEuler(this.e.set(a, a * 0.7, 0)), k3.set(1, 1.5, 1));
               Ly.oreGem.add(m);
             }
@@ -637,9 +677,9 @@ export class Board {
     // lantern colour until the last 20 ticks, then the danger colour, pulsing.
     const fast = this.tokens.motion.fuseFastPulseLastTicks;
     for (let c = 0; c < L.maxCharges4; c++) {
-      const b = charge(cur, L, c);
+      const b = charge(cur, L, c, this.chB);
       if (!b.live) continue;
-      const a = charge(prev, L, c);
+      const a = charge(prev, L, c, this.chA);
       const fx = a.live && a.owner === b.owner ? a.x + (b.x - a.x) * alpha : b.x;
       const fy = a.live && a.owner === b.owner ? a.y + (b.y - a.y) * alpha : b.y;
       boardToWorld(L.W, L.H, fx / L.sub, fy / L.sub, pos);
@@ -660,7 +700,7 @@ export class Board {
       }
     }
 
-    for (const l of Object.values(Ly)) l.end();
+    for (const l of this.layerList) l.end();
   }
 }
 

@@ -5,6 +5,8 @@
 // chain (addresses) is set as text, never as markup.
 
 import { clock, points, shortAddress } from "./prefs.js";
+import { KitCap } from "../sim/snapshot.js";
+import { ofCap } from "./kitnote.js";
 
 const OVERLAYS = ["loading", "title", "pause", "results", "how", "board-panel", "settings"];
 
@@ -71,6 +73,8 @@ export class Hud {
       zone: doc.getElementById("hud-zone"),
       boots: doc.getElementById("hud-boots"),
       bootsBlock: doc.getElementById("hud-boots-block"),
+      chargesBlock: doc.getElementById("hud-charges-block"),
+      reachBlock: doc.getElementById("hud-reach-block"),
     };
     this.last = {};
     this.pips = [];
@@ -100,20 +104,26 @@ export class Hud {
     // A value that goes up pops, so a pickup is felt in the HUD as well as
     // on the board (docs/ui-polish.md "Feedback"). The first frame of a run
     // only fills in.
+    // Kit shows its level against its cap ("3/6"); a full one turns gold.
     if (L.charges !== v.charges) {
-      if (L.charges !== undefined && v.charges > L.charges) bump(this.f.charges);
+      if (L.charges !== undefined && v.charges > L.charges) bump(this.f.chargesBlock ?? this.f.charges);
       this.f.charges.textContent = L.charges = v.charges;
+      this.f.chargesBlock?.classList.toggle("full", v.charges >= KitCap.maxCharges);
+      this.f.chargesBlock?.setAttribute("aria-label", `Charges at once: ${ofCap(v.charges, KitCap.maxCharges)}`);
     }
     if (L.reach !== v.reach) {
-      if (L.reach !== undefined && v.reach > L.reach) bump(this.f.reach);
+      if (L.reach !== undefined && v.reach > L.reach) bump(this.f.reachBlock ?? this.f.reach);
       this.f.reach.textContent = L.reach = v.reach;
+      this.f.reachBlock?.classList.toggle("full", v.reach >= KitCap.maxReach);
+      this.f.reachBlock?.setAttribute("aria-label", `Reach: ${ofCap(v.reach, KitCap.maxReach)} squares`);
     }
     const boots = !!v.boots;
     if (L.boots !== boots && this.f.boots) {
-      if (L.boots !== undefined && boots) bump(this.f.boots);
+      if (L.boots !== undefined && boots) bump(this.f.bootsBlock);
       L.boots = boots;
-      this.f.boots.textContent = boots ? "On" : "–";
+      this.f.boots.textContent = boots ? "On" : "Off";
       this.f.bootsBlock.classList.toggle("on", boots);
+      this.f.bootsBlock.setAttribute("aria-label", boots ? "Kick: on, iron-toe boots" : "Kick: off");
     }
   }
   label(mode, zone) {
@@ -125,11 +135,12 @@ export class Hud {
   }
 }
 
-/** Restarts a short pop on an element (the CSS class "bump"). */
-function bump(el) {
-  el.classList.remove("bump");
+/** Restarts a short animation on an element (the CSS class "bump" by default). */
+function bump(el, cls = "bump") {
+  if (!el) return;
+  el.classList.remove(cls);
   void el.offsetWidth; // restart the animation
-  el.classList.add("bump");
+  el.classList.add(cls);
 }
 
 /**
@@ -155,6 +166,215 @@ export function countUp(el, to, format) {
     el.textContent = format(Math.round(to * (1 - Math.pow(1 - t, 3))));
     if (t >= 1) clearInterval(el._count);
   }, 33);
+}
+
+/**
+ * The short kit note under the HUD: what the player just took and what it
+ * does ("Powder horn · Reach 3 of 6"), or a quieter line when kit is left
+ * because the player is already at the cap. Words from kitnote.js.
+ */
+/** How long a kit note shows (ms): short, a little longer with a detail line. */
+export function noteMs(n) {
+  if (n.full) return 1100;
+  return Math.max(1500, Math.min(2600, 900 + 26 * (n.title.length + n.level.length + n.detail.length)));
+}
+
+export class KitNote {
+  /** @param {Document} doc */
+  constructor(doc) {
+    this.doc = doc;
+    this.el = doc.getElementById("kit-note");
+    this.hud = doc.getElementById("hud");
+    this.icon = this.el.querySelector(".kit-icon");
+    this.title = this.el.querySelector(".kit-title");
+    this.level = this.el.querySelector(".kit-level");
+    this.detail = this.el.querySelector(".kit-detail");
+    this.timer = 0;
+    this.icons = {};
+  }
+  /** Pictures of the kit by thumb name (render/thumbs.js renderIcons). */
+  setIcons(icons) {
+    this.icons = icons ?? {};
+  }
+  /**
+   * @param {{title:string, level:string, detail:string, full?:boolean, max?:boolean}} n
+   * @param {string} thumb icon name
+   */
+  show(n, thumb) {
+    clearTimeout(this.timer);
+    this.title.textContent = n.title;
+    this.level.textContent = n.level;
+    this.level.hidden = !n.level;
+    this.detail.textContent = n.detail;
+    this.detail.hidden = !n.detail;
+    const url = this.icons[thumb];
+    this.icon.hidden = !url;
+    if (url) this.icon.src = url;
+    this.el.classList.toggle("full", !!n.full);
+    this.el.classList.toggle("max", !!n.max && !n.full);
+    // Sit just under the HUD, whatever height it has on this screen.
+    const r = this.hud && !this.hud.hidden ? this.hud.getBoundingClientRect() : null;
+    this.el.style.top = r ? `${Math.round(r.bottom + 10)}px` : "";
+    this.el.classList.remove("show");
+    void this.el.offsetWidth; // restart the entrance
+    this.el.classList.add("show");
+    // Long enough to read, and no longer: a glance for a one-line note.
+    const ms = noteMs(n);
+    this.timer = setTimeout(() => this.el.classList.remove("show"), ms);
+  }
+  clear() {
+    clearTimeout(this.timer);
+    this.el.classList.remove("show");
+  }
+}
+
+// The four crew marks, as on the board (render/gnomes.js CREW): the player's
+// round double ring, then a square, a triangle and a broken ring. Drawn as a
+// shaded tube: a dark outline, the crew colour, and a highlight on top.
+const MARKS = Object.freeze([
+  "M12 3.6a8.4 8.4 0 1 1 0 16.8a8.4 8.4 0 1 1 0-16.8z",
+  "M4.5 4.5h15v15h-15z",
+  "M12 3.2l9 15.8h-18z",
+  // Six arcs of 36 degrees, as the board's six torus pieces.
+  "M9.40 4.01A8.4 8.4 0 0 1 14.60 4.01M17.62 5.76A8.4 8.4 0 0 1 20.22 10.25M20.22 13.75A8.4 8.4 0 0 1 17.62 18.24M14.60 19.99A8.4 8.4 0 0 1 9.40 19.99M6.38 18.24A8.4 8.4 0 0 1 3.78 13.75M3.78 10.25A8.4 8.4 0 0 1 6.38 5.76",
+]);
+export const MARK_NAMES = Object.freeze(["round ring", "square", "triangle", "broken ring"]);
+
+/** A crew mark as a small shaded SVG. */
+export function crewMark(doc, slot) {
+  const svg = doc.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "mark");
+  svg.setAttribute("aria-hidden", "true");
+  for (const cls of ["edge", "tube", "shine"]) {
+    const p = doc.createElementNS(SVG, "path");
+    p.setAttribute("d", MARKS[slot] ?? MARKS[0]);
+    p.setAttribute("class", cls);
+    svg.append(p);
+  }
+  return svg;
+}
+
+/**
+ * The crew strip in the HUD: the player's Knocker in gold with the round
+ * ring, then the three rivals in their crew colours and marks, each with
+ * its lantern flames, greyed and marked out once knocked out of the run.
+ */
+export class Crew {
+  /** @param {Document} doc */
+  constructor(doc) {
+    this.doc = doc;
+    this.root = doc.getElementById("hud-crew");
+    this.slots = [];
+    this.last = [];
+    this.ids = [];
+  }
+  /**
+   * @param {ReadonlyArray<{id:string,name:string}>} line the four, player first
+   * @param {Record<string,string>} faces rendered portrait URLs by id
+   */
+  build(line, faces = {}) {
+    const doc = this.doc;
+    this.root.replaceChildren();
+    this.slots = [];
+    this.last = [];
+    this.ids = line.map((c) => c.id);
+    const rivals = doc.createElement("div");
+    rivals.className = "crew-rivals";
+    rivals.setAttribute("role", "list");
+    rivals.setAttribute("aria-label", "Rivals");
+    line.forEach((c, i) => {
+      const chip = doc.createElement("div");
+      chip.className = i === 0 ? "crew-me" : "rival";
+      chip.dataset.slot = String(i);
+      chip.dataset.id = c.id;
+      if (i > 0) chip.setAttribute("role", "listitem");
+      const face = doc.createElement("span");
+      face.className = "face";
+      face.append(faces[c.id] ? this.img(faces[c.id]) : portrait(doc, c));
+      if (i > 0) face.append(crewMark(doc, i));
+      const who = doc.createElement("span");
+      who.className = "crew-who";
+      const name = doc.createElement("b");
+      name.className = "crew-name";
+      name.textContent = c.name;
+      who.append(name);
+      let pips = null;
+      let state = null;
+      if (i === 0) {
+        const you = doc.createElement("small");
+        you.className = "crew-you";
+        you.textContent = "You";
+        who.prepend(you);
+      } else {
+        pips = doc.createElement("span");
+        pips.className = "pips";
+        pips.setAttribute("aria-hidden", "true");
+        state = doc.createElement("small");
+        state.className = "crew-state";
+        state.textContent = "Out";
+        who.append(pips, state);
+      }
+      chip.append(face, who);
+      if (i === 0) {
+        chip.setAttribute("role", "group");
+        chip.setAttribute("aria-label", `You: ${c.name}, gold round ring`);
+        this.root.append(chip);
+        const vs = doc.createElement("span");
+        vs.className = "crew-vs";
+        vs.setAttribute("aria-hidden", "true");
+        vs.textContent = "vs";
+        this.root.append(vs);
+      } else rivals.append(chip);
+      this.slots.push({ chip, pips, name: c.name });
+    });
+    this.root.append(rivals);
+  }
+  img(url) {
+    const im = this.doc.createElement("img");
+    im.src = url;
+    im.alt = "";
+    im.className = "portrait rendered";
+    return im;
+  }
+  /** Swaps a drawn portrait for the rendered one once it is ready. */
+  setFace(id, url) {
+    const i = this.ids.indexOf(id);
+    const face = this.slots[i]?.chip.querySelector(".face .portrait");
+    if (face) face.replaceWith(this.img(url));
+  }
+  /**
+   * Writes only what changed.
+   * @param {Array<{flames:number, out:boolean}>} gnomes the four, player first
+   * @param {number} maxFlames
+   */
+  set(gnomes, maxFlames) {
+    for (let i = 1; i < this.slots.length; i++) {
+      const g = gnomes[i];
+      if (!g) continue;
+      const key = g.out ? -1 : g.flames;
+      if (this.last[i] === key) continue;
+      const before = this.last[i];
+      this.last[i] = key;
+      const { chip, pips, name } = this.slots[i];
+      chip.classList.toggle("out", g.out);
+      if (before !== undefined && before !== -1 && (g.out || key < before)) bump(chip.querySelector(".face"), "hit");
+      if (pips.children.length !== maxFlames) {
+        pips.replaceChildren();
+        for (let k = 0; k < maxFlames; k++) pips.append(this.doc.createElement("i"));
+      }
+      [...pips.children].forEach((p, k) => p.classList.toggle("off", g.out || k >= g.flames));
+      chip.setAttribute("aria-label", g.out ? `${name}, ${MARK_NAMES[i]}: out` : `${name}, ${MARK_NAMES[i]}: still in, ${g.flames} of ${maxFlames} flames`);
+    }
+  }
+  /** A small glint on a rival who just took kit: seen, not announced. */
+  glint(slot) {
+    const chip = this.slots[slot]?.chip;
+    if (chip && slot > 0) bump(chip.querySelector(".face"), "glint");
+  }
+  reset() {
+    this.last = [];
+  }
 }
 
 export class Banner {

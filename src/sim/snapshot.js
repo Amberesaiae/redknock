@@ -7,6 +7,20 @@ export const Kit = Object.freeze({ None: 0, Satchel: 1, Horn: 2, Boots: 3 });
 export const Dir = Object.freeze({ None: 0, Up: 1, Right: 2, Down: 3, Left: 4 });
 export const End = Object.freeze({ None: 0, Time: 1, Out: 2, LastStand: 3 });
 
+/** Where kit starts and stops (engine/game.go StartCharges, MaxCharges,
+ * StartReach, MaxReach). For words on screen only: the rules apply the caps
+ * themselves, and test/hud.test.mjs checks these against the engine. */
+export const KitCap = Object.freeze({ startCharges: 1, maxCharges: 5, startReach: 2, maxReach: 6 });
+
+/** True when gnome g (from gnome()) would take kit of this kind: the same
+ * test as the rules' pickup phase, used only to word a note. */
+export function canTake(g, kind) {
+  if (kind === Kit.Satchel) return g.charges < KitCap.maxCharges;
+  if (kind === Kit.Horn) return g.reach < KitCap.maxReach;
+  if (kind === Kit.Boots) return !g.boots;
+  return false;
+}
+
 export const header = (s) => ({ tick: s[0], score: s[1], end: s[2], caveIdx: s[3] });
 export const cell = (s, L, sq) => s[L.cells + sq];
 export const kit = (s, L, sq) => s[L.kit + sq];
@@ -24,9 +38,17 @@ export function gnome(s, L, i) {
 }
 
 /** Charge slot c; live is false for an empty slot. */
-export function charge(s, L, c) {
+export function charge(s, L, c, out) {
   const o = L.charges + c * L.chargeLen;
-  return { live: s[o] === 1, x: s[o + 1], y: s[o + 2], fuse: s[o + 3], owner: s[o + 4], slide: s[o + 5] };
+  if (!out) return { live: s[o] === 1, x: s[o + 1], y: s[o + 2], fuse: s[o + 3], owner: s[o + 4], slide: s[o + 5] };
+  // out lets a per-frame reader (render/board.js) reuse one object.
+  out.live = s[o] === 1;
+  out.x = s[o + 1];
+  out.y = s[o + 2];
+  out.fuse = s[o + 3];
+  out.owner = s[o + 4];
+  out.slide = s[o + 5];
+  return out;
 }
 
 /** The square a gnome mostly stands on (centre rounding), for effects only. */

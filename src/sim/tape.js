@@ -70,6 +70,7 @@ const isDigit = (c) => c >= 48 && c <= 57;
 
 const KEY = "redknock.pendingRun.v1";
 const QUARANTINE_KEY = "redknock.pendingRun.quarantine.v1";
+const PART_ONE_KEY = "redknock.partOne.v1";
 
 /**
  * A run waiting to be saved: everything SubmitRun needs, plus what the
@@ -116,8 +117,12 @@ export function validatePending(r, { maxTicks = 2400, now = Date.now() } = {}) {
  * @param {{today:number, rulesVersion:number}} o
  * @returns {"today"|"yesterday"|"closed"|"future"|"wrong-rules"}
  */
-export function pendingStatus(run, { today, rulesVersion }) {
+export function pendingStatus(run, { today, rulesVersion, realmRules = null }) {
   if (run.rules !== rulesVersion) return "wrong-rules";
+  // Replay format 3.6: the realm scores a run only by the rules it plays, so
+  // a page whose rules differ from the realm's must not submit (the realm
+  // would refuse the run as forged after the fee is paid).
+  if (realmRules !== null && realmRules !== rulesVersion) return "realm-rules";
   if (run.day === today) return "today";
   if (run.day === today - 1) return "yesterday";
   return run.day > today ? "future" : "closed";
@@ -188,8 +193,70 @@ export function clearPending(store, expected) {
       if (!same) return false;
     }
     store?.removeItem(KEY);
+    store?.removeItem(PART_ONE_KEY);
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A long run is saved in two transactions (05-client.md 5.5). Between them
+ * the device notes which account sent part one, so that after a reload or a
+ * closed wallet the page can read that account's PendingJSON (a free read,
+ * no wallet) and offer part two. The note is written just before part one
+ * is sent (confirmed false) and again once the realm shows it (confirmed
+ * true); `runs` is the account's run count before part two, the baseline
+ * for telling whether part two landed. It belongs to one pending run and
+ * is ignored for any other.
+ * @typedef {{caller:string, runs?:number, confirmed:boolean, day:number, score:number, ticks:number, at:number}} PartOneNote
+ */
+const sameRunAs = (a, run) => a.day === run.day && a.score === run.score && a.ticks === run.ticks && a.at === run.at;
+
+/** @param {Storage|undefined} store @param {PendingRun} run @param {{caller:string, runs?:number, confirmed?:boolean}} o @returns {boolean} */
+export function notePartOne(store, run, { caller, runs, confirmed = false }) {
+  if (!run || typeof caller !== "string" || !/^g1[a-z0-9]{1,90}$/.test(caller)) return false;
+  const note = { caller, confirmed: confirmed === true, day: run.day, score: run.score, ticks: run.ticks, at: run.at };
+  if (Number.isInteger(runs) && runs >= 0) note.runs = runs;
+  try {
+    store?.setItem(PART_ONE_KEY, JSON.stringify(note));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The part-one note for exactly this run, or null. A note for another run,
+ * or one that fails its shape check, is removed.
+ * @param {Storage|undefined} store @param {PendingRun|null} run @returns {PartOneNote|null}
+ */
+export function partOneFor(store, run) {
+  let n = null;
+  try {
+    const raw = store?.getItem(PART_ONE_KEY);
+    if (!raw) return null;
+    n = JSON.parse(raw);
+  } catch {
+    n = null;
+  }
+  const ok = n && typeof n === "object" && typeof n.caller === "string" && /^g1[a-z0-9]{1,90}$/.test(n.caller) &&
+    typeof n.confirmed === "boolean" && Number.isInteger(n.day) && Number.isInteger(n.score) &&
+    Number.isInteger(n.ticks) && Number.isInteger(n.at) && (n.runs === undefined || (Number.isInteger(n.runs) && n.runs >= 0));
+  if (ok && run && sameRunAs(n, run)) {
+    const out = { caller: n.caller, confirmed: n.confirmed, day: n.day, score: n.score, ticks: n.ticks, at: n.at };
+    if (n.runs !== undefined) out.runs = n.runs;
+    return out;
+  }
+  if (!ok || run) clearPartOne(store); // malformed, or for another run
+  return null;
+}
+
+/** @param {Storage|undefined} store */
+export function clearPartOne(store) {
+  try {
+    store?.removeItem(PART_ONE_KEY);
+  } catch {
+    // Storage blocked: nothing to clear.
   }
 }

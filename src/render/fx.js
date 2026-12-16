@@ -66,9 +66,16 @@ class Particles {
   emit(x, y, z, vx, vy, vz, colour, size, life, grav = -3, grow = 0) {
     const i = this.next;
     this.next = (this.next + 1) % this.max;
-    this.pos.set([x, y, z], i * 3);
-    this.vel.set([vx, vy, vz], i * 3);
-    this.tint.set([colour.r, colour.g, colour.b], i * 3);
+    const o = i * 3; // written field by field: no array per particle
+    this.pos[o] = x;
+    this.pos[o + 1] = y;
+    this.pos[o + 2] = z;
+    this.vel[o] = vx;
+    this.vel[o + 1] = vy;
+    this.vel[o + 2] = vz;
+    this.tint[o] = colour.r;
+    this.tint[o + 1] = colour.g;
+    this.tint[o + 2] = colour.b;
     this.size0[i] = size;
     this.life[i] = life;
     this.age[i] = 0;
@@ -76,6 +83,7 @@ class Particles {
     this.grow[i] = grow;
   }
   update(dt) {
+    const drag = Math.exp(-dt * 2.2);
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) {
         this.alpha[i] = 0;
@@ -90,11 +98,19 @@ class Particles {
       }
       const o = i * 3;
       this.vel[o + 1] += this.grav[i] * dt;
-      const drag = Math.exp(-dt * 2.2);
       this.vel[o] *= drag;
       this.vel[o + 2] *= drag;
       this.pos[o] += this.vel[o] * dt;
-      this.pos[o + 1] = Math.max(0.02, this.pos[o + 1] + this.vel[o + 1] * dt);
+      this.pos[o + 1] += this.vel[o + 1] * dt;
+      if (this.pos[o + 1] < 0.02) {
+        // Heavy bits (chips, grit) land and bounce once; dust just settles.
+        this.pos[o + 1] = 0.02;
+        if (this.vel[o + 1] < -1.5) {
+          this.vel[o + 1] *= -0.28;
+          this.vel[o] *= 0.5;
+          this.vel[o + 2] *= 0.5;
+        } else this.vel[o + 1] = 0;
+      }
       this.pos[o + 2] += this.vel[o + 2] * dt;
       this.size[i] = this.size0[i] * (1 + this.grow[i] * t);
       this.alpha[i] = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
@@ -129,12 +145,12 @@ export class Effects {
     this.lantern = tokens.core.lantern.map((c) => new THREE.Color(c));
     const kg = tokens.core.kitGlow;
     this.kitGlow = kg ? [this.accent, new THREE.Color(kg.satchel), new THREE.Color(kg.horn), new THREE.Color(kg.boots)] : [this.accent];
-    this.shake = tokens.motion.shakeAmount;
+    this.chip ??= new THREE.Color();
   }
 
+  /** Fewer particles; the camera's own switch is set by the stage. */
   setReducedMotion(on) {
     this.amount = on ? 0.35 : 1;
-    this.stage.reduceMotion = on;
   }
 
   at(square) {
@@ -172,7 +188,7 @@ export class Effects {
         case "burst":
           this.ring(e.square);
           this.spark(e.square, 16, this.danger, { up: 3, spread: 2.4 });
-          this.stage.kick(this.shake);
+          this.chips(e.square, 6, this.rock, 2.6);
           break;
         case "flame":
           this.puff(e.square, 2, this.dustColour, { spread: 0.8, size: 0.4 });
@@ -180,29 +196,32 @@ export class Effects {
           break;
         case "crack":
           this.puff(e.square, 6, this.rock, { up: 2, spread: 1.4, size: 0.22, life: 0.7, grow: 0.6 });
+          this.chips(e.square, 9, this.rock, 2.2);
           break;
         case "barrel":
           this.puff(e.square, 6, this.barrel, { up: 2, spread: 1.4, size: 0.2, life: 0.7, grow: 0.4 });
+          this.chips(e.square, 10, this.barrel, 2.4);
           break;
         case "ore":
           this.puff(e.square, 5, this.rock, { up: 2, spread: 1.2, size: 0.22, life: 0.7, grow: 0.6 });
+          this.chips(e.square, 7, this.rock, 2.2);
           this.spark(e.square, 12, this.ore, { up: 3, spread: 1.4, life: 0.9 });
           break;
         case "pickup":
-          // A fountain in the kit's own colour, up out of its beacon.
-          this.spark(e.square, 18, this.kitGlow[e.count] ?? this.accent, { up: 3.2, spread: 0.9, life: 0.9, y: 0.3, size: 0.11 });
-          this.puff(e.square, 4, this.kitGlow[e.count] ?? this.accent, { up: 1.4, spread: 0.5, size: 0.3, life: 0.6, grow: 1.2 });
+          // A fountain in the kit's own colour, up out of its beacon; a
+          // rival's is smaller, so the player's own pickup stands out.
+          this.spark(e.square, e.gnome > 0 ? 8 : 18, this.kitGlow[e.count] ?? this.accent, { up: 3.2, spread: 0.9, life: 0.9, y: 0.3, size: 0.11 });
+          if (e.gnome <= 0) this.puff(e.square, 4, this.kitGlow[e.count] ?? this.accent, { up: 1.4, spread: 0.5, size: 0.3, life: 0.6, grow: 1.2 });
           break;
         case "knock":
           this.spark(e.square, 10, this.knockColour ??= new THREE.Color(0xf2e2b0), { up: 2.5, spread: 1.2, life: 0.9, y: 0.8 });
-          this.stage.kick(this.shake * (e.gnome === 0 ? 2.5 : 1.2));
           break;
         case "out":
           this.puff(e.square, 10, this.dustColour, { up: 1.2, spread: 1.2, size: 0.45, life: 1.2 });
           break;
         case "cave":
           this.puff(e.square, 14, this.dustColour, { up: 1.6, spread: 1.8, size: 0.55, life: 1.4 });
-          this.stage.kick(this.shake * 1.2);
+          this.chips(e.square, 8, this.rock, 1.4);
           break;
         case "tremble": {
           const p = this.at(e.square);
@@ -214,6 +233,37 @@ export class Effects {
         default:
           break;
       }
+    }
+  }
+
+  /**
+   * Chips of rock or stave thrown up and falling hard: they give a break
+   * its weight. Dark, small and short-lived, from the dust pool.
+   */
+  chips(sq, n, colour, up) {
+    const p = this.at(sq);
+    n = Math.max(1, Math.round(n * this.amount));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.8 + Math.random() * 1.6;
+      this.dust.emit(p.x + Math.cos(a) * 0.15, 0.25 + Math.random() * 0.35, p.z + Math.sin(a) * 0.15, Math.cos(a) * s, up * (0.6 + Math.random() * 0.7), Math.sin(a) * s,
+        this.chip.copy(colour).multiplyScalar(0.45 + Math.random() * 0.3), 0.07 + Math.random() * 0.06, 0.55 + Math.random() * 0.35, -11, -0.3);
+    }
+  }
+
+  /**
+   * A footfall: a small puff of floor dust kicked out round the boots.
+   * weight 0..1 (a settling stop is lighter); boots kick up a spark of grit.
+   * @param {THREE.Vector3} pos where the gnome stands (world)
+   */
+  step(pos, weight) {
+    if (!this.dustColour) return;
+    const n = Math.max(1, Math.round((2 + weight * 2) * this.amount));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.25 + Math.random() * 0.35;
+      this.dust.emit(pos.x + Math.cos(a) * 0.12, 0.04, pos.z + Math.sin(a) * 0.12, Math.cos(a) * s, 0.25 + Math.random() * 0.3, Math.sin(a) * s,
+        this.c.copy(this.dustColour).multiplyScalar(0.9 + Math.random() * 0.2), (0.13 + Math.random() * 0.08) * (0.7 + 0.3 * weight), 0.38 + Math.random() * 0.2, -0.4, 1.6);
     }
   }
 

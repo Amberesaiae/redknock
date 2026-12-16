@@ -13,23 +13,27 @@
 // decide; the screen only shows it.
 
 import { loadRules } from "./sim/rules.js";
-import { Tape, decodeTape, keepPending, loadPending, clearPending, pendingStatus } from "./sim/tape.js";
+import { Tape, decodeTape, keepPending, loadPending, clearPending, pendingStatus, notePartOne, partOneFor } from "./sim/tape.js";
 import { diff } from "./sim/events.js";
 import { gnome as readGnome, charge as readCharge, header, End } from "./sim/snapshot.js";
 import { Loop } from "./loop/loop.js";
 import { Keys } from "./input/keys.js";
-import { Chain, OfflineError, UnconfirmedError } from "./chain/gno.js";
+import { Chain, OfflineError, UnconfirmedError, preparedFor } from "./chain/gno.js";
 import { withTimeout } from "./timeout.js";
 import { settings as chainSettings } from "./chain/settings.js";
 import { Stage } from "./render/scene.js";
 import { Board } from "./render/board.js";
 import { Gnomes } from "./render/gnomes.js";
+import { Lead } from "./render/motion.js";
 import { renderIcons, renderPortraits } from "./render/thumbs.js";
 import { Effects } from "./render/fx.js";
+import { PixelGovernor } from "./render/perf.js";
 import { CAST, lineUp } from "./render/cast.js";
 import { Sound } from "./audio/audio.js";
-import { Screens, Hud, Banner, castPicker, countUp, fillBoard, touchPad } from "./ui/screens.js";
+import { Screens, Hud, Banner, KitNote, Crew, castPicker, countUp, fillBoard, touchPad } from "./ui/screens.js";
+import { gainedNote, leftNote, KIT_THUMB } from "./ui/kitnote.js";
 import * as prefs from "./ui/prefs.js";
+import { SAVE_WORDS, pricedWords, savedWords, failedWords, partTwoUnpricedWords, resumeWords } from "./ui/savenote.js";
 
 const TOKENS = new URL("../design/tokens.json", import.meta.url);
 const MODELS = new URL(document.querySelector('meta[name="redknock-models"]')?.content ?? "../assets/gnomes/", document.baseURI);
@@ -39,6 +43,7 @@ const doc = document;
 const $ = (id) => doc.getElementById(id);
 
 const PLAYING = new Set(["day", "practice", "watch", "replay", "ghost"]);
+const ORIGIN = Object.freeze({ x: 0, z: 0 });
 // ?look=frostShaft shows a zone's look on any run, for screenshots and the
 // demo video. Looks only: the rules and the score never see it.
 const LOOK = new URLSearchParams(location.search).get("look");
@@ -80,15 +85,23 @@ async function boot() {
   const screens = new Screens(doc);
   const hud = new Hud(doc, L.tps);
   const banner = new Banner(doc);
+  const kitNote = new KitNote(doc);
+  const crew = new Crew(doc);
+  const faces = {}; // rendered portraits by Knocker id, as they arrive
   const pad = touchPad(doc, keys);
   const tape = new Tape(L.runTicks);
+  const lead = new Lead(L.sub); // draws the player's gnome without a tick of lag
 
   const castIds = CAST.map((c) => c.id);
-  const reduceMotionDefault = matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const reduceMotionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const osReducedMotion = () => reduceMotionQuery?.matches ?? false;
+  reduceMotionQuery?.addEventListener?.("change", () => applySettings());
+  const reduceMotionDefault = osReducedMotion();
   const settings = prefs.loadSettings(store, prefs.defaultSettings({ reduceMotion: reduceMotionDefault }), castIds);
 
   /** Everything about the run on screen. */
   const S = {
+    realmRules: null, // the realm's Version(), once read; saving is off when it differs
     mode: "attract",
     day: 0,
     daySeed: 0,
@@ -107,6 +120,8 @@ async function boot() {
     gnomes: null,
     pitches: [1, 1, 1, 1],
     caveBanner: false,
+    kitNotes: 0, // the player's pickups this run, so the first note can say kit lasts
+    crewView: [null, null, null, null],
   };
 
   // ---- settings ----
@@ -114,7 +129,12 @@ async function boot() {
     sound.setVolume(settings.volume);
     sound.setMuted(settings.muted);
     fx.setReducedMotion(settings.reduceMotion);
+    // Camera moments and shake: off with the setting or the system's
+    // reduced-motion preference, whichever says so (render/camera.js).
+    stage.reduceMotion = settings.reduceMotion || osReducedMotion();
     stage.setQuality(settings.quality);
+    // The page's own motion (HUD pops, notes) follows the same switch.
+    doc.documentElement.classList.toggle("still", settings.reduceMotion);
     S.forceDraw = true;
   }
   function bindSettings() {
@@ -149,8 +169,9 @@ async function boot() {
     if (!chain.online) return;
     try {
       const info = await withTimeout(() => chain.dayInfo(), 10000, "The realm");
+      S.realmRules = info.rules;
       if (info.rules !== rules.version) {
-        console.warn(`[redknock] the realm plays rules v${info.rules}; this page has v${rules.version}`);
+        console.warn(`[redknock] the realm plays rules v${info.rules}; this page has v${rules.version}; saving is off until the page is reloaded`);
       }
       S.day = info.day;
       S.daySeed = info.seed >>> 0;
@@ -175,8 +196,13 @@ async function boot() {
     S.gnomes?.dispose();
     const line = lineUp(settings.pick);
     S.gnomes = new Gnomes(stage, L, line, MODELS);
+    S.gnomes.ready.then(() => stage.warm(), () => {}); // their hidden parts too (stars)
     S.pitches = line.map((w) => w.voice);
     S.lineUpFor = settings.pick;
+    // Footfalls: a puff of dust and a footstep, the player's loudest.
+    S.gnomes.onStep = onStep;
+    stage.player = S.gnomes.views[0].root.position; // kept in frame by camera moments
+    crew.build(line, faces);
   }
 
   // ---- starting and ending runs ----
@@ -197,10 +223,17 @@ async function boot() {
     S.prev.set(S.cur);
     tape.reset();
     keys.clear();
+    lead.reset();
     board.reset();
+    stage.director.reset();
+    stage.director.scale = mode === "attract" ? 0.5 : 1; // calmer behind the title
+    sound.rumble(0);
     castFor();
     const th = themeFor(S.seed);
     hud.reset();
+    crew.reset();
+    kitNote.clear();
+    S.kitNotes = 0;
     hud.label(mode === "ghost" ? `Rank ${S.ghostRank}` : MODE_LABEL[mode], th.name);
     banner.clear();
     const playing = PLAYING.has(mode);
@@ -230,7 +263,7 @@ async function boot() {
     switch (S.mode) {
       case "day":
       case "practice":
-        sym = keys.symbolForTick();
+        sym = keys.symbolForTick(readGnome(S.cur, L, 0).dir);
         tape.push(sym);
         break;
       case "attract":
@@ -245,14 +278,19 @@ async function boot() {
     S.prev = S.cur;
     S.cur = t;
     rules.snapshot(S.cur);
+    if (S.mode === "day" || S.mode === "practice") keys.afterTick(readGnome(S.cur, L, 0).dir);
+    lead.sentDir(sym % 5);
 
     const now = performance.now() / 1000;
     const events = diff(S.prev, S.cur, L, (n) => rules.caveSquare(n));
     fx.react(events);
     S.gnomes.react(events, now);
+    stage.director.react(events, S.prev, S.cur, stage.player ?? ORIGIN);
     if (S.mode !== "attract") {
       sound.react(events, S.pitches);
+      kitFeedback(events);
       fuseWarning();
+      caveRumble();
       if (!S.caveBanner && header(S.cur).tick >= L.caveInStart) {
         S.caveBanner = true;
         banner.say("The Deep wakes!", { warn: true, ms: 2200 });
@@ -265,16 +303,51 @@ async function boot() {
     return true;
   }
 
-  /** A quick tick for each of the player's charges in its last moments. */
-  function fuseWarning() {
-    const last = tokens.motion.fuseFastPulseLastTicks;
-    for (let c = 0; c < L.maxCharges4; c++) {
-      const ch = readCharge(S.cur, L, c);
-      if (ch.live && ch.owner === 0 && ch.fuse <= last && ch.fuse % 4 === 0) {
-        sound.play("fuse");
-        return;
+  /** Names what the player's own pickup gave; a rival's is a glint only. */
+  function kitFeedback(events) {
+    for (const e of events) {
+      if (e.kind === "pickup") {
+        if (e.gnome === 0) kitNote.show(gainedNote(e.count, readGnome(S.cur, L, 0), S.kitNotes++ === 0), KIT_THUMB[e.count]);
+        else if (e.gnome > 0) crew.glint(e.gnome);
+      } else if (e.kind === "left" && e.gnome === 0) {
+        kitNote.show(leftNote(e.count), KIT_THUMB[e.count]);
       }
     }
+  }
+
+  /** The player's own lit fuses sputter, softly (rivals' fuses are seen,
+   * not heard, so the mix stays clear); a quick tick for each of the
+   * player's charges in its last moments. */
+  function fuseWarning() {
+    const last = tokens.motion.fuseFastPulseLastTicks;
+    let mine = -1;
+    let ticked = false;
+    for (let c = 0; c < L.maxCharges4; c++) {
+      const ch = readCharge(S.cur, L, c);
+      if (!ch.live) continue;
+      const level = 1 - Math.min(1, ch.fuse / L.fuseTicks);
+      if (ch.owner === 0) mine = Math.max(mine, level);
+      if (!ticked && ch.owner === 0 && ch.fuse <= last && ch.fuse % 4 === 0) {
+        sound.play("fuse");
+        ticked = true;
+      }
+    }
+    if (mine >= 0) sound.sputter(mine, 1);
+  }
+
+  /** The cave-in's rumble builds from the Deep waking to the end. */
+  function caveRumble() {
+    const t = header(S.cur).tick;
+    sound.rumble(t < L.caveInStart ? 0 : 0.15 + 0.85 * ((t - L.caveInStart) / (L.runTicks - L.caveInStart)));
+  }
+
+  /** A footfall drawn on screen (render/gnomes.js onStep). */
+  function onStep(i, pos, weight, boots) {
+    fx.step(pos, weight);
+    if (S.mode === "attract" || !loop.ticking) return;
+    const me = stage.player;
+    const far = i === 0 || !me ? 0 : Math.hypot(pos.x - me.x, pos.z - me.z);
+    sound.step(weight, i === 0 ? 1 : 0.42 / (1 + far * 0.18), boots, S.pitches[i] ?? 1);
   }
 
   function finish() {
@@ -286,6 +359,7 @@ async function boot() {
     }
     hud.show(true);
     pad.show(false);
+    sound.rumble(0);
     const won = h.end !== End.Out;
     sound.play("end", { won });
     banner.say(h.end === End.Out ? "Lantern out!" : h.end === End.LastStand ? "Last Knocker standing!" : "Time!", { warn: !won, ms: 1400 });
@@ -330,7 +404,7 @@ async function boot() {
   // ---- the pending run (storage region, S3-25) ----
   /** pendingStatus plus the day-seed check only the rules can make. */
   function statusOf(run) {
-    const st = pendingStatus(run, { today: S.day, rulesVersion: rules.version });
+    const st = pendingStatus(run, { today: S.day, rulesVersion: rules.version, realmRules: S.realmRules ?? null });
     if ((st === "today" || st === "yesterday") && run.seed !== rules.daySeed(run.day)) return "wrong-seed";
     return st;
   }
@@ -338,6 +412,8 @@ async function boot() {
     switch (statusOf(run)) {
       case "wrong-rules":
         return `That run was played under rules v${run.rules}; this page plays v${rules.version}, so it can't be saved from here. It is kept on this device only.`;
+      case "realm-rules":
+        return `The realm now plays rules v${S.realmRules} and this page plays v${rules.version}, so saving is off to keep you from paying for a run the realm would refuse. Reload the page to get the current rules; your run stays on this device.`;
       case "wrong-seed":
         return "That kept run does not match its day's cave, so it can't be saved. Play today's run to keep a fresh one.";
       case "closed":
@@ -441,44 +517,62 @@ async function boot() {
       note.textContent = problem;
       return;
     }
-    save.disabled = true;
-    try {
-      if (!preparedSave || preparedSave.estimate.tape !== run.tape || preparedSave.estimate.day !== run.day) {
-        // Step 1: connect and price it. No approval pop-up yet.
-        note.textContent = "Checking your wallet and pricing the save…";
-        preparedSave = await chain.prepareSubmit(run);
-        const est = preparedSave.estimate;
-        const basis = est.source === "simulated"
-          ? "priced from a simulation of this run"
-          : "estimated from measured full-run replays; the wallet shows the final fee";
-        note.textContent =
-          `Saving your run of ${prefs.points(run.score)} replays it on the chain: about ${est.feeText} in gas ` +
-          `(${est.gasWanted.toLocaleString("en-US")} gas, ${basis}). A small storage deposit may be added by the chain. ` +
-          "Approve in Adena to save, or just play again — the run stays on this device either way.";
-        save.textContent = `Approve in Adena (about ${est.feeText})`;
-        save.disabled = false;
-        return;
-      }
-      // Step 2: one Adena approval, then wait for the realm itself to
-      // show the run. The pending run is cleared only on confirmation.
-      note.textContent = "Approve in Adena, then we check the realm recorded it…";
-      const r = await chain.submit(run, preparedSave);
+    const score = prefs.points(run.score);
+    const when = run.day === S.day ? "today" : "yesterday";
+    const show = (w) => {
+      note.textContent = w.note;
+      if (w.button) save.textContent = w.button;
+      if (w.hide) save.hidden = true;
+    };
+    const done = (r, already = false) => {
       clearPending(store, run); // only this run: a newer kept run survives
       preparedSave = null;
       save.hidden = true;
-      note.textContent = r.rank
-        ? `Saved: rank ${r.rank} for ${run.day === S.day ? "today" : "yesterday"}. The realm replayed it and agreed.`
-        : "Saved. The realm replayed it and agreed.";
+      note.textContent = savedWords(r, when, already);
       if (save.id === "pending-save") fillTitle();
+    };
+    save.disabled = true;
+    // Saving is priced first and approved second, for one approval or two.
+    // The pending run is cleared only once the realm shows the run.
+    // An estimate counts only where the player saw it (this note).
+    const prep = preparedFor(preparedSave, run) && preparedSave.shownIn === note.id ? preparedSave : null;
+    const stage = prep?.stage ?? "price";
+    try {
+      if (!prep) {
+        // Step 1: connect, read the realm, price the next approval. No
+        // approval pop-up yet.
+        note.textContent = SAVE_WORDS.pricing;
+        const p = await chain.prepareSave(run, { partOne: partOneFor(store, run), today: S.day });
+        if (p.saved) return done(p.saved, true);
+        preparedSave = { ...p, shownIn: note.id };
+        show(pricedWords(p, score));
+      } else if (stage === "single") {
+        note.textContent = SAVE_WORDS.sendingSingle;
+        done(await chain.submit(run, prep));
+      } else if (stage === "start") {
+        // Approval 1 of 2. The note on this device is written first, so a
+        // closed tab mid-approval can still find part one after a reload.
+        note.textContent = SAVE_WORDS.sendingPart1;
+        const runs = Number.isInteger(prep.baseline?.runs) ? prep.baseline.runs : undefined;
+        notePartOne(store, run, { caller: prep.caller, runs });
+        await chain.savePartOne(run, prep);
+        notePartOne(store, run, { caller: prep.caller, runs, confirmed: true });
+        preparedSave = null;
+        try {
+          preparedSave = { ...(await chain.prepareFinish(run, { today: S.day })), shownIn: note.id };
+          show(pricedWords(preparedSave, score));
+        } catch (e) {
+          show(e?.code === "part-one-gone" ? failedWords("finish", e) : partTwoUnpricedWords(e));
+        }
+      } else {
+        // Approval 2 of 2.
+        note.textContent = SAVE_WORDS.sendingPart2;
+        done(await chain.finishSave(run, prep));
+      }
+      save.disabled = false;
     } catch (e) {
       save.disabled = false;
-      if (e instanceof UnconfirmedError) {
-        // Sent or maybe sent, not confirmed: keep the pending run and
-        // make the player look before any resend.
-        preparedSave = null;
-        save.textContent = "Price it again"; // re-prices first; never a blind resend
-        note.textContent = e.message;
-      } else if (e.code === "adena-missing") {
+      if (e.code === "adena-missing") {
         note.textContent = `Not saved yet: ${e.message} `;
         const a = document.createElement("a");
         a.href = e.installURL;
@@ -486,9 +580,21 @@ async function boot() {
         a.rel = "noopener";
         a.textContent = "Install Adena";
         note.append(a, document.createTextNode(" — then reload this page and save again."));
-      } else {
-        note.textContent = e instanceof OfflineError ? e.message : `Not saved: ${e.message}`;
+        return;
       }
+      if (e instanceof OfflineError) {
+        note.textContent = e.message;
+        return;
+      }
+      // Unconfirmed, refused, part one gone or the account switched: price
+      // again from the realm's state next time, never a blind resend. A
+      // plain refusal keeps the estimate the player has already seen.
+      if (e instanceof UnconfirmedError || e.code === "part-one-gone" || e.code === "account-changed" || e.code === "day-closed") preparedSave = null;
+      if (stage === "price") {
+        note.textContent = `Not saved: ${e.message}`;
+        return;
+      }
+      show(failedWords(stage, e, preparedSave?.estimate ?? null));
     }
   }
 
@@ -501,6 +607,7 @@ async function boot() {
     hud.show(false);
     pad.show(false);
     banner.clear();
+    kitNote.clear();
     screens.only("title");
     startRun("attract");
   }
@@ -528,6 +635,7 @@ async function boot() {
         pendingSave.hidden = false;
         pendingSave.disabled = false;
         pendingSave.textContent = chain.online ? `Save ${when === "today" ? "today's" : "yesterday's"} run` : "About saving this run";
+        if (chain.online) checkPartOne(pending, when);
       } else {
         line.textContent = pendingProblem(pending);
         pendingSave.hidden = true;
@@ -539,6 +647,34 @@ async function boot() {
       : chain.config.offline
         ? `Rules v${rules.version} · offline build: runs are played and checked here and kept on this device.`
         : `Rules v${rules.version} · chain not configured (${chain.config.problems.join("; ")}); playing offline.`;
+  }
+
+  // A long run saved in two parts may have part one waiting on the chain
+  // (a closed wallet, a reload). The device remembers which account sent
+  // it, so this is a free read with no wallet: offer part two only when
+  // the realm's waiting run matches this one (day, claimed score, ticks).
+  let partOneCheck = 0;
+  async function checkPartOne(run, when) {
+    const mark = partOneFor(store, run);
+    if (!mark) return;
+    const token = ++partOneCheck;
+    let r;
+    try {
+      r = await withTimeout(() => chain.resume(run, mark, { today: S.day }), 10000, "The realm");
+    } catch {
+      return; // keep the plain note: pressing save reads the realm again
+    }
+    const line = $("pending-line");
+    const pendingSave = $("pending-save");
+    const still = loadPending(store, { maxTicks: L.runTicks });
+    if (token !== partOneCheck || line.hidden || !still || still.at !== run.at || still.tape !== run.tape) return;
+    if (pendingSave.disabled) return; // a save is under way; it says its own words
+    if (r.offer === "saved") clearPending(store, run);
+    const w = resumeWords(r, prefs.points(run.score), when);
+    if (!w) return;
+    line.textContent = w.line;
+    pendingSave.hidden = !w.button;
+    if (w.button) pendingSave.textContent = w.button;
   }
 
   // ---- leaderboard ----
@@ -589,6 +725,7 @@ async function boot() {
   function pause() {
     if (!PLAYING.has(S.mode) || !loop.ticking) return;
     loop.hold();
+    sound.rumble(0); // the cave-in's rumble comes back with the next tick
     S.forceDraw = true; // one last frame, then the paused scene is not redrawn
     keys.clear();
     screens.only("pause");
@@ -611,20 +748,37 @@ async function boot() {
     const interval = S.mode === "attract" ? 1000 / 30 : !loop.ticking ? 1000 / 15 : 0;
     if (!S.forceDraw && interval && S.lastRender >= 0 && nowMs - S.lastRender < interval - 1) return;
     S.forceDraw = false;
+    // Dynamic resolution judges play only, where every frame is drawn.
+    if (interval || S.lastRender < 0) governor.reset();
+    else if (governor.frame(nowMs - S.lastRender) && !stage.stepDown()) governor.done = true;
     S.lastRender = nowMs;
     const now = nowMs / 1000;
     const dt = S.lastDraw < 0 ? 0 : Math.min(now - S.lastDraw, 0.1);
     S.lastDraw = now;
     board.update(S.prev, S.cur, alpha, now);
-    S.gnomes.update(S.prev, S.cur, alpha, dt, now);
+    S.gnomes.update(S.prev, S.cur, alpha, dt, now, leadFor());
     fx.update(dt, stage.renderer.domElement.height);
     stage.render(dt);
     if (!$("hud").hidden) {
       const g = readGnome(S.cur, L, 0);
       hud.set({ score: header(S.cur).score, left: L.runTicks - header(S.cur).tick, flames: g.flames, charges: g.charges, reach: g.reach, boots: g.boots, maxFlames: 3 });
+      for (let i = 0; i < L.gnomeCount; i++) S.crewView[i] = readGnome(S.cur, L, i);
+      crew.set(S.crewView, 3);
     }
   }
 
+  /** The player's gnome is drawn ahead when the next input is known. */
+  function leadFor() {
+    if (!loop.ticking) return null;
+    const tick = header(S.cur).tick;
+    let intent;
+    if (S.mode === "day" || S.mode === "practice") intent = keys.peekDir();
+    else if (S.mode === "replay" || S.mode === "ghost") intent = S.replay && tick < S.replay.length ? S.replay[tick] % 5 : 0;
+    else return null; // the autopilot decides at the tick: plain interpolation
+    return { lead, intent, tick };
+  }
+
+  const governor = new PixelGovernor(); // dynamic resolution (render/perf.js)
   const loop = new Loop({ tickMs: 1000 / L.tps, onTick, onDraw });
 
   // ---- input ----
@@ -682,6 +836,7 @@ async function boot() {
   // HUD, the title and the tab icon, then each Knocker's portrait.
   try {
     const icons = renderIcons(tokens);
+    kitNote.setIcons(icons);
     for (const el of document.querySelectorAll("[data-thumb]")) {
       const img = new Image();
       img.src = icons[el.dataset.thumb];
@@ -695,6 +850,8 @@ async function boot() {
     console.warn("redknock: icons not rendered, keeping the drawn ones", e);
   }
   renderPortraits(MODELS, CAST, (id, url) => {
+    faces[id] = url;
+    crew.setFace(id, url);
     const old = $("cast").querySelector(`[data-id="${id}"] .portrait`);
     if (!old) return;
     const img = new Image();
@@ -725,10 +882,7 @@ async function boot() {
     mode: () => S.mode,
     tick: () => rules.tick(),
     // Read-only renderer counts for perf/leak checks (07-testing.md).
-    renderInfo: () => {
-      const i = stage.renderer.info;
-      return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs?.length ?? 0 };
-    },
+    renderInfo: () => stage.costs(),
   });
 }
 
@@ -774,6 +928,8 @@ function applyCssTokens(tokens) {
   r.setProperty("--charge-paper", tokens.core.charge.paper);
   r.setProperty("--fuse", tokens.core.charge.fuse);
   r.setProperty("--brass", tokens.core.kit.brass);
+  // The four crew colours, player first (the lantern, the ring, the HUD).
+  tokens.core.lantern.forEach((c, i) => r.setProperty(`--crew-${i}`, c));
 }
 
 function randomSeed() {

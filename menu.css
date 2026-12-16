@@ -1,0 +1,77 @@
+/* menu.css sets the title menu's order of attention (Esaiae, 16 Dec: the
+   menu had a visual hierarchy problem). One thing leads: the Play button,
+   with the Knocker you picked. Practice and Watch come second, the other
+   eight Knockers step back until hovered, today's cave reads as one lit
+   line, and How to play / Leaderboard / Settings look like buttons again.
+   Nothing here is flat: depth comes from light, rims and a live ember. */
+
+/* 1. The cast steps back; the one you picked steps forward. */
+.title-card .cast button[aria-checked="false"] .portrait { filter: saturate(0.6) brightness(0.86); transition: filter 160ms var(--ease-out), transform 200ms var(--ease-back), box-shadow 160ms; }
+.title-card .cast button[aria-checked="false"] .who b { color: color-mix(in srgb, var(--ink) 72%, var(--muted)); }
+.title-card .cast button[aria-checked="false"] .who small { opacity: 0.8; }
+.title-card .cast button[aria-checked="false"]:hover .portrait,
+.title-card .cast button[aria-checked="false"]:focus-visible .portrait { filter: none; }
+.title-card .cast button[aria-checked="false"]:hover .who b { color: var(--ink); }
+.title-card .cast button[aria-checked="true"] {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--ore), 0 10px 22px rgb(0 0 0 / 0.5), 0 0 26px color-mix(in srgb, var(--ore) 26%, transparent), inset 0 1px 0 rgb(255 240 210 / 0.18);
+}
+.title-card .cast button[aria-checked="true"] .who b { color: var(--lantern); text-shadow: 0 0 12px color-mix(in srgb, var(--lantern) 35%, transparent); }
+
+/* 2. Play leads: bigger, lit from inside, with an ember that breathes. */
+.title-card .main-actions { margin-top: 1.25em; }
+.title-card #play-day {
+  font-size: 1.5rem; padding: 0.7em 1.4em; letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 -3px 0 rgb(0 0 0 / 0.18) inset, 0 0 0 3px color-mix(in srgb, var(--ore) 22%, transparent), 0 12px 30px color-mix(in srgb, var(--ore) 34%, transparent);
+  animation: play-breathe 2.6s ease-in-out infinite;
+}
+.title-card #play-day::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--lantern) 45%, transparent);
+  opacity: 0; animation: play-halo 2.6s ease-in-out infinite;
+}
+@keyframes play-breathe { 50% { transform: translateY(-1px); } }
+@keyframes play-halo { 50% { opacity: 1; } }
+
+/* 3. Practice and Watch: clearly second, smaller and quieter than Play. */
+.title-card .main-actions button:not(.big) { font-size: 0.9rem; padding: 0.6em 0.9em; color: color-mix(in srgb, var(--ink) 88%, var(--muted)); }
+
+/* 4. Today's cave: one lit line with an ember, not small grey print. */
+.title-card #day-line {
+  display: flex; align-items: center; gap: 0.6em; margin: 0.9em 0 0.3em; padding: 0.5em 0.8em;
+  border-radius: 8px; color: var(--ink); font-size: 0.86rem; line-height: 1.35;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ore) 14%, transparent), transparent 85%);
+  box-shadow: inset 2px 0 0 var(--ore);
+}
+.title-card #day-line::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--lantern); box-shadow: 0 0 8px var(--lantern); animation: ember 1.4s ease-in-out infinite;
+}
+.title-card #day-line:empty { display: none; }
+
+/* 5. How to play / Leaderboard / Settings: real buttons, Leaderboard first among equals. */
+.title-card .actions.links { justify-content: center; gap: 8px; margin-top: 0.7em; }
+.title-card .actions.links button {
+  flex: 1 1 0; padding: 0.55em 0.6em; border-radius: 7px; white-space: nowrap; color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 6%, transparent), rgb(0 0 0 / 0.18));
+  box-shadow: inset 0 1px 0 rgb(255 240 210 / 0.08), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.title-card .actions.links button:hover:not(:disabled) {
+  color: var(--ink); border-color: color-mix(in srgb, var(--ore) 55%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ore) 14%, transparent), rgb(0 0 0 / 0.12));
+  box-shadow: inset 0 1px 0 rgb(255 240 210 / 0.12), 0 3px 10px rgb(0 0 0 / 0.4);
+}
+.title-card #open-board { color: var(--ore); border-color: color-mix(in srgb, var(--ore) 40%, var(--line)); }
+
+/* 6. The realm line is for the curious: quietest thing on the card. */
+.title-card .foot { font-size: 0.66rem; opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .title-card #play-day, .title-card #play-day::after, .title-card #day-line::before { animation: none; }
+}
+
+@media (max-width: 420px) {
+  .title-card .actions.links button { letter-spacing: 0.06em; padding: 0.55em 0.3em; }
+}

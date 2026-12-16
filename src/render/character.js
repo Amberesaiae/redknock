@@ -49,17 +49,20 @@ export function moodOf(state, danger) {
 /**
  * Bone turns (radians, x then z) for a state. phase drives the walk cycle,
  * k is how far into the place pose (0 to 1), i offsets idle sways per gnome.
+ * gait (render/personality.js) sets how far legs and arms swing in a walk.
  * Bones not named keep their rest pose.
  */
-export function boneTurns(state, phase, now, k, i) {
+export function boneTurns(state, phase, now, k, i, gait = null) {
   switch (state) {
     case WALK: {
       const sw = Math.sin(phase);
+      const legs = gait?.legs ?? 0.55;
+      const arms = gait?.arms ?? 0.5;
       return {
-        "foot.L": [sw * 0.55, 0],
-        "foot.R": [-sw * 0.55, 0],
-        "arm_up.L": [-sw * 0.5, 0],
-        "arm_up.R": [sw * 0.3, 0],
+        "foot.L": [sw * legs, 0],
+        "foot.R": [-sw * legs, 0],
+        "arm_up.L": [-sw * arms, 0],
+        "arm_up.R": [sw * arms * 0.6, 0],
         head: [0, 0],
       };
     }

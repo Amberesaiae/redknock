@@ -3,6 +3,12 @@
 // is one object from design/tokens.json; applying it changes the mood only.
 
 import * as THREE from "three";
+import { pixelLadder, shareDepthMaterials } from "./perf.js";
+import { Director } from "./camera.js";
+
+// Scratch for the camera's moments: no allocation per frame.
+const _aim = new THREE.Vector3();
+const _seen = new THREE.Vector3();
 
 /** World position of a board point given in squares (x right, y down). */
 export function boardToWorld(W, H, x, y, out = new THREE.Vector3()) {
@@ -27,10 +33,17 @@ export class Stage {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.5, 80);
     this.look = new THREE.Vector3(0, 0, 0.55);
-    this.shake = 0;
-    this.reduceMotion = false;
+    // Push-ins and shake on the run's big beats (render/camera.js). The
+    // player's gnome position, when set, is kept in the frame.
+    this.director = new Director(L);
+    this.player = null;
+    this.cameraMoved = false;
     this.quality = "high";
     this.maxPixelRatio = 2;
+    // Dynamic resolution (render/perf.js): steps taken down the pixel
+    // ladder on a slow device, then whether the shadow map was halved.
+    this.pixelStep = 0;
+    this.shadowHalved = false;
     this.grade = null; // theme grade, applied by applyGrade()
     this.gradeMode = ""; // "full" | "reduced" | "off", for resize checks
 
@@ -117,8 +130,8 @@ export class Stage {
     const mode = this.quality === "low" ? "off" : w <= 820 ? "reduced" : "full";
     if (this.grade && mode !== this.gradeMode) this.applyGrade();
     const wantCap = this.quality === "low" ? 1 : w <= 820 ? 1.5 : 2;
-    if (wantCap !== this.maxPixelRatio) this.setQuality(this.quality);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.maxPixelRatio));
+    if (wantCap !== this.maxPixelRatio) this.setQuality(this.quality, true);
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     this.camera.aspect = aspect;
@@ -162,12 +175,17 @@ export class Stage {
    * shadows, no grade, 1x pixels, for older phones. Looks only; the board
    * reads the same (S3-21).
    */
-  setQuality(q) {
+  setQuality(q, fromResize = false) {
     this.quality = q === "low" ? "low" : "high";
     const high = this.quality === "high";
     const small = (this.canvas.clientWidth || innerWidth) <= 820;
     this.maxPixelRatio = high ? (small ? 1.5 : 2) : 1;
-    const shadowSize = small ? 1024 : 2048;
+    if (!fromResize) {
+      // A choice made in Settings starts dynamic resolution afresh.
+      this.pixelStep = 0;
+      this.shadowHalved = false;
+    }
+    const shadowSize = (small ? 1024 : 2048) / (this.shadowHalved ? 2 : 1);
     if (high && this.key.shadow.mapSize.x !== shadowSize) {
       this.key.shadow.mapSize.set(shadowSize, shadowSize);
       this.key.shadow.map?.dispose();
@@ -187,19 +205,123 @@ export class Stage {
     this.resize();
   }
 
-  /** A small camera shake, e.g. on a knock; off when motion is reduced. */
+  /** The pixel ratio drawn at now: the screen's, capped, less any steps down. */
+  pixelRatio() {
+    const ladder = pixelLadder(globalThis.devicePixelRatio || 1, this.maxPixelRatio);
+    return ladder[Math.min(this.pixelStep, ladder.length - 1)];
+  }
+
+  /**
+   * Dynamic resolution's one step down, for a device that cannot hold the
+   * frame rate: fewer pixels first (each step cuts the shading work by a
+   * quarter or more), then a half-size shadow map. Depth, light and shadows
+   * stay. Returns false when there is nothing left to give up.
+   */
+  stepDown() {
+    const ladder = pixelLadder(globalThis.devicePixelRatio || 1, this.maxPixelRatio);
+    if (this.pixelStep < ladder.length - 1) {
+      this.pixelStep++;
+      this.resize();
+      return true;
+    }
+    if (!this.shadowHalved && this.renderer.shadowMap.enabled && this.key.shadow.mapSize.x > 512) {
+      this.shadowHalved = true;
+      this.setQuality(this.quality, true);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Shader warm-up. three.js builds a material's shader the first time it
+   * draws it, and a build stalls that frame (hundreds of ms on a slow GPU).
+   * Things that are hidden until play needs them, like the knocked-silly
+   * stars, would otherwise stall mid-run, at the busiest moment. This builds
+   * every material in the scene now, hidden ones too, without waiting where
+   * the browser can build shaders in parallel (KHR_parallel_shader_compile).
+   */
+  warm() {
+    shareDepthMaterials(this.scene); // the shadow pass, too (render/perf.js)
+    try {
+      // When the shaders are built, read each program's uniforms once: that
+      // is where a browser that builds lazily finally waits for the link,
+      // so it waits now, between draws, and not on the frame that first
+      // shows a knocked-silly gnome.
+      const touch = () => {
+        for (const p of this.renderer.info.programs ?? []) p.getUniforms?.();
+      };
+      this.renderer.compileAsync?.(this.scene, this.camera)?.then(touch, () => {});
+    } catch (e) {
+      console.warn("redknock: shader warm-up skipped", e);
+    }
+  }
+
+  /** What the frame costs to draw, for perf checks (07-testing.md). */
+  costs() {
+    const i = this.renderer.info;
+    const sh = this.key.shadow.mapSize.x;
+    return {
+      calls: i.render.calls,
+      triangles: i.render.triangles,
+      geometries: i.memory.geometries,
+      textures: i.memory.textures,
+      programs: i.programs?.length ?? 0,
+      pixelRatio: this.renderer.getPixelRatio(),
+      pixels: this.renderer.domElement.width * this.renderer.domElement.height,
+      shadowMap: this.renderer.shadowMap.enabled ? sh : 0,
+    };
+  }
+
+  /** Reduced motion or "Reduce flashes and shake": the camera stays put. */
+  get reduceMotion() {
+    return this.director.reduced;
+  }
+  set reduceMotion(on) {
+    this.director.setReduced(on);
+  }
+
+  /** A camera shake, e.g. on a knock (0 to 0.25, as the old shake took). */
   kick(amount) {
-    if (!this.reduceMotion) this.shake = Math.min(this.shake + amount, 0.25);
+    this.director.shake(amount * 4);
+  }
+
+  /**
+   * Places the camera for a moment: closer along its own line of sight,
+   * aimed a little toward what happened, plus shake. It never turns, so up
+   * on screen stays up. If the push-in would put the player's own gnome
+   * near the edge (or under the HUD), it is halved until it does not.
+   */
+  frameCamera(d) {
+    const cam = this.camera;
+    const base = this.look;
+    for (let f = 1; ; f *= 0.5) {
+      const aim = d.aim * f;
+      const zoom = d.zoom * f;
+      _aim.set(base.x + (d.focus.x - base.x) * aim, base.y, base.z + (d.focus.z - base.z) * aim);
+      cam.position.copy(this.camPos).sub(base).multiplyScalar(1 - zoom).add(_aim);
+      cam.position.x += d.shakeX;
+      cam.position.y += d.shakeY;
+      cam.position.z += d.shakeZ;
+      _aim.x += d.shakeX * 0.4;
+      _aim.z += d.shakeZ * 0.4;
+      cam.lookAt(_aim);
+      if (!this.player || f < 0.1 || (d.zoom < 1e-4 && d.aim < 1e-4)) break;
+      cam.updateMatrixWorld();
+      _seen.copy(this.player);
+      _seen.y = 0.5;
+      _seen.project(cam);
+      if (Math.abs(_seen.x) < 0.8 && _seen.y > -0.82 && _seen.y < 0.72) break;
+    }
   }
 
   render(dt) {
-    if (this.shake > 0.0005) {
-      const s = this.shake;
-      this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * s, this.camPos.y + (Math.random() - 0.5) * s * 0.5, this.camPos.z + (Math.random() - 0.5) * s);
-      this.camera.lookAt(this.look);
-      this.shake *= Math.exp(-dt * 9);
-    } else if (this.shake !== 0) {
-      this.shake = 0;
+    const d = this.director;
+    d.update(dt);
+    if (d.active) {
+      this.frameCamera(d);
+      this.cameraMoved = true;
+    } else if (this.cameraMoved) {
+      this.cameraMoved = false;
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.look);
     }
