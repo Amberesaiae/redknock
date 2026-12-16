@@ -1,13 +1,14 @@
 // settings.js is the one place the client learns which chain to talk to
 // (05-client.md 5.5): testnet and mainnet differ by these lines only.
 //
-// It ships OFFLINE, and offline is a complete way to play: runs are played,
-// checked by replay and kept on this device. Going online is a deploy
-// decision (decision 0007: namespace and path), taken by Esaiae, who fills
-// in the OWNER-FILL values below. Nothing here invents a namespace, an
-// address or an RPC URL: while any required value is empty the client
-// reports "not configured" and makes no network call at all, instead of
-// silently aiming at a placeholder realm.
+// It ships filled for the Onyx testnet deployment of 16 December 2026
+// (docs/deploy-record-20261216.md): live-connected, so saving a run talks
+// to the deployed realm. Offline is still a complete way to play — clear
+// the OWNER-FILL values and runs are played, checked by replay and kept
+// on this device, with no network call at all. Nothing here invents a
+// namespace, an address or an RPC URL: while any required value is empty
+// the client reports "not configured" instead of silently aiming at a
+// placeholder realm.
 
 export const settings = Object.freeze({
   // ---- OWNER-FILL: the deploy decision (decision 0007) ----
