@@ -1,0 +1,510 @@
+/* Red Knock page styles. Colours are CSS variables that src/main.js fills
+   from design/tokens.json at start (06-design-tokens-and-art.md 6.1); the
+   values here are only fallbacks so the loading card reads before then.
+   Fonts are the system's own: no font files to fetch or license.
+
+   The look (docs/ui-polish.md): lantern light on dark stone. Cards are dark
+   and quiet so the board stays the bright thing on screen; emberstone gold
+   marks the one thing to press; the red band of the knock charge is the
+   brand mark. Danger orange is kept for danger. Motion is short and eased
+   (press 80 ms, small things 160-200 ms, cards 240 ms, exits shorter), and
+   all of it stops under prefers-reduced-motion. */
+
+:root {
+  --ink: #F2EADB;
+  --paper: #15110D;
+  --panel: #201A15;
+  --muted: #A99C88;
+  --line: #3A3129;
+  --danger: #D2552B;
+  --ore: #E3A54C;
+  --band: #B3262E;
+  --charge-paper: #C9A77A;
+  --fuse: #4A3B2A;
+  --brass: #B8913F;
+  --lantern: #F2C14E;
+  --fog: #15110D;
+  --radius: 12px;
+  --display: "Bahnschrift", "Avenir Next Condensed", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Inter Display", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fog); }
+body {
+  font: 15px/1.5 var(--body);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+/* A soft vignette pulls the eye to the board and lets the HUD sit on dark. */
+.vignette {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background:
+    radial-gradient(120% 90% at 50% 55%, transparent 55%, rgb(0 0 0 / 0.45) 100%),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.35), transparent 18%);
+}
+
+/* ---- Type ---- */
+h1, h2, .display { font-family: var(--display); font-stretch: 85%; }
+.kicker {
+  margin: 0 0 0.5em; font: 600 0.7rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ore);
+}
+.card h2 {
+  margin: 0 0 0.7em; font-size: 1.9rem; font-weight: 800; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase;
+}
+.muted { color: var(--muted); }
+.fine { font-size: 0.85rem; }
+
+/* ---- Brand ---- */
+.brand { display: flex; align-items: center; gap: 0.55em; }
+.logo {
+  margin: 0; font-size: clamp(2.4rem, 6.4vw, 3.6rem); font-weight: 900; line-height: 0.9; letter-spacing: 0.005em;
+  text-transform: uppercase; color: var(--ink);
+}
+.emblem { width: clamp(2.6rem, 7vw, 3.8rem); height: auto; flex: none; overflow: visible; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.5)); }
+/* The wordmark: enamel RED and brass KNOCK, cut deep (stacked layers for
+   the thickness, a lit bevel and worn grain from the filter in index.html). */
+.logo .wordmark { display: block; width: clamp(15rem, 52vw, 23rem); height: auto; overflow: visible; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55)); }
+.wordmark text { font-family: var(--display); font-weight: 900; font-size: 116px; letter-spacing: 0; }
+.wordmark .extrude text { fill: #2A140E; }
+.wordmark .extrude g:first-child text { fill: #120806; }
+img.emblem { width: clamp(3.4rem, 9vw, 4.8rem); height: auto; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55)); transform: rotate(-8deg); }
+img.hud-icon { width: 24px; height: 24px; object-fit: contain; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6)); }
+.cast img.portrait { background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--ore) 32%, #3a2c20), #120d09 78%); box-shadow: inset 0 -6px 12px rgb(0 0 0 / 0.55), inset 0 2px 0 rgb(255 240 210 / 0.12), 0 0 0 1px var(--line), 0 3px 8px rgb(0 0 0 / 0.45); object-fit: cover; }
+.cast button[aria-checked="true"] img.portrait { box-shadow: inset 0 -6px 12px rgb(0 0 0 / 0.55), 0 0 0 2px var(--ore), 0 0 14px color-mix(in srgb, var(--ore) 45%, transparent); }
+.emblem .stick { fill: var(--charge-paper); }
+.emblem .stick.hi { fill: color-mix(in srgb, var(--charge-paper) 80%, white); }
+.emblem .stick.lo { fill: color-mix(in srgb, var(--charge-paper) 82%, black); }
+.emblem .band, .hud-icon .band { fill: var(--band); }
+.emblem .fuse { fill: none; stroke: var(--fuse); stroke-width: 2.4; stroke-linecap: round; }
+.emblem .ember { fill: var(--lantern); filter: drop-shadow(0 0 4px var(--lantern)); animation: ember 1.4s ease-in-out infinite; transform-origin: 57.5px 9.5px; }
+@keyframes ember { 50% { transform: scale(0.72); opacity: 0.75; } }
+
+/* ---- Buttons ---- */
+button, select, input { font: inherit; }
+button {
+  appearance: none; position: relative;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  color: var(--ink);
+  padding: 0.68em 1.1em; border-radius: 8px;
+  font-weight: 600; font-size: 0.95rem; letter-spacing: 0.005em;
+  cursor: pointer;
+  transition: transform 80ms var(--ease-out), background 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), color 160ms;
+}
+button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ore) 55%, var(--line)); background: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
+button:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--ore); outline-offset: 3px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ore) 88%, white), var(--ore) 55%, color-mix(in srgb, var(--ore) 86%, black));
+  color: #1A120A; border-color: color-mix(in srgb, var(--ore) 70%, black); font-weight: 750;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 8px 22px color-mix(in srgb, var(--ore) 28%, transparent);
+}
+button.primary:hover:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--ore) 75%, white), color-mix(in srgb, var(--ore) 92%, white)); border-color: var(--ore); box-shadow: 0 1px 0 rgb(255 255 255 / 0.45) inset, 0 10px 28px color-mix(in srgb, var(--ore) 38%, transparent); }
+button.big { font-family: var(--display); font-stretch: 85%; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.62em 1.4em; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 1.1em 0 0.4em; }
+.card.small .actions { justify-content: center; }
+.main-actions button.big { flex: 1 1 100%; }
+.main-actions button:not(.big) { flex: 1 1 0; }
+.actions.links { gap: 4px 18px; margin-top: 0.4em; }
+.actions.links button {
+  background: none; border: 0; padding: 0.35em 0; border-radius: 0; color: var(--muted);
+  font: 600 0.72rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.actions.links button:hover:not(:disabled) { background: none; color: var(--ink); box-shadow: 0 1px 0 var(--ore); }
+
+/* ---- Cards ---- */
+.overlay {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  padding: 16px; z-index: 20;
+  background: radial-gradient(ellipse at center, rgb(10 8 6 / 0.18), rgb(10 8 6 / 0.55));
+}
+.overlay.show { display: flex; animation: fade 200ms var(--ease-out) both; }
+.card {
+  position: relative;
+  overscroll-behavior: contain; scrollbar-color: var(--line) transparent;
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--panel), var(--paper));
+  color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 30px 32px 26px; max-width: 620px; width: 100%;
+  max-height: calc(100dvh - 32px); overflow: auto; scrollbar-width: thin;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 30px 80px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(0 0 0 / 0.4);
+}
+/* A thin gold edge along the top: lantern light catching the stone. */
+.card::before {
+  content: ""; position: absolute; left: 24px; right: 24px; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ore), transparent); opacity: 0.8;
+}
+.overlay.show .card { animation: rise 240ms var(--ease-out) both; }
+.overlay.show .card > * { animation: rise 260ms var(--ease-out) both; }
+.overlay.show .card > :nth-child(2) { animation-delay: 30ms; }
+.overlay.show .card > :nth-child(3) { animation-delay: 60ms; }
+.overlay.show .card > :nth-child(4) { animation-delay: 90ms; }
+.overlay.show .card > :nth-child(5) { animation-delay: 120ms; }
+.overlay.show .card > :nth-child(6) { animation-delay: 150ms; }
+.overlay.show .card > :nth-child(n + 7) { animation-delay: 180ms; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.card.small { max-width: 400px; text-align: center; }
+.card.small .brand { justify-content: center; }
+.tagline { margin: 0.9em 0 1.3em; color: color-mix(in srgb, var(--ink) 82%, var(--muted)); max-width: 46ch; }
+.note { background: color-mix(in srgb, var(--ink) 5%, transparent); border: 1px solid var(--line); border-left: 2px solid var(--ore); border-radius: 6px; padding: 0.6em 0.9em; color: var(--ink); }
+.foot { font: 0.72rem/1.5 var(--mono); letter-spacing: 0.02em; margin: 1.3em 0 0; padding-top: 1em; border-top: 1px solid var(--line); }
+#day-line { font-size: 0.88rem; margin: 0.6em 0 0.2em; }
+.card .pick-heading { font: 600 0.7rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 0.8em; color: var(--muted); }
+/* The pending-run save row takes no space until a run is waiting. */
+#title .actions:has(> #pending-save[hidden]) { display: none; }
+
+/* Loading */
+.loading-card { padding: 34px 32px 24px; }
+.progress { height: 3px; margin: 1.4em auto 0.9em; max-width: 220px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 40%; background: var(--ore); border-radius: 2px; animation: slide 1.1s var(--ease-out) infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* ---- Cast picker: a portrait for each Knocker ---- */
+.cast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cast button {
+  display: flex; gap: 0.7em; align-items: center; text-align: left;
+  padding: 0.5em 0.7em 0.5em 0.5em; border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.cast button[aria-checked="true"] {
+  border-color: var(--ore); background: color-mix(in srgb, var(--ore) 12%, var(--panel));
+  box-shadow: 0 0 0 1px var(--ore) inset, 0 6px 20px color-mix(in srgb, var(--ore) 16%, transparent);
+}
+.cast .portrait { width: 52px; height: 52px; flex: none; border-radius: 50%; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--line); transition: transform 200ms var(--ease-back), box-shadow 160ms; }
+.cast button[aria-checked="true"] .portrait { box-shadow: 0 0 0 2px var(--ore); transform: scale(1.06); }
+.cast .who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.cast .who b { font-family: var(--display); font-stretch: 85%; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
+.cast .who small { color: var(--muted); font-size: 0.78rem; }
+
+/* ---- HUD ---- */
+.hud {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: stretch; z-index: 10;
+  background: linear-gradient(180deg, rgb(28 23 18 / 0.86), rgb(16 13 10 / 0.86));
+  backdrop-filter: blur(8px); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 12px; padding: 6px 6px 6px 4px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  animation: drop 260ms var(--ease-out) both;
+}
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
+.hud[hidden] { display: none; }
+.hud-block { white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 62px; padding: 2px 12px; }
+.hud-block + .hud-block { border-left: 1px solid rgb(255 255 255 / 0.07); }
+.hud-label { font: 600 0.6rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.16em; color: var(--muted); }
+.hud-value { font: 800 1.45rem/1 var(--display); font-stretch: 85%; font-variant-numeric: tabular-nums; color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
+.hud-value.zone { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.hud-icon { width: 18px; height: 18px; color: color-mix(in srgb, var(--charge-paper) 85%, white); flex: none; }
+.hud-icon .toe { fill: none; stroke: var(--brass); stroke-width: 2.4; }
+#hud-boots-block .hud-value { color: var(--muted); }
+#hud-boots-block.on .hud-value { color: var(--ink); }
+#hud-boots-block:not(.on) .hud-icon { opacity: 0.4; }
+.hud .late { color: var(--danger); animation: late 1s ease-in-out infinite; }
+@keyframes late { 50% { opacity: 0.55; } }
+.bump { animation: bump 380ms var(--ease-back); }
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.32); color: var(--ore); } 100% { transform: scale(1); } }
+.flames { display: flex; gap: 5px; align-items: center; height: 1.45rem; }
+.flames i {
+  width: 0.62em; height: 0.9em; border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 70%, #fff8 0 18%, transparent 40%), var(--lantern);
+  box-shadow: 0 0 10px var(--lantern); transition: all 200ms var(--ease-out);
+}
+.flames i.off { background: transparent; box-shadow: none; border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); transform: scale(0.85); }
+.icon-btn {
+  align-self: center; width: 38px; height: 38px; padding: 0; margin-left: 6px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.1);
+}
+.icon-btn i { width: 4px; height: 14px; border-radius: 1px; background: var(--ink); }
+
+/* ---- Banner ---- */
+.banner {
+  position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%) scale(0.94); z-index: 15;
+  display: flex; align-items: center; gap: 0.5em;
+  font: 900 clamp(1.8rem, 6vw, 3.6rem)/1 var(--display); font-stretch: 85%; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--ink); text-shadow: 0 2px 0 rgb(0 0 0 / 0.5), 0 0 40px rgb(0 0 0 / 0.65);
+  opacity: 0; transition: opacity 140ms var(--ease-in), transform 140ms var(--ease-in), letter-spacing 140ms var(--ease-in); pointer-events: none; white-space: nowrap;
+}
+.banner::before, .banner::after { content: ""; width: 1.4em; height: 2px; background: var(--ore); box-shadow: 0 0 10px var(--ore); }
+.banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); letter-spacing: 0.02em; transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-back), letter-spacing 400ms var(--ease-out); }
+.banner.warn { color: var(--danger); }
+.banner.warn::before, .banner.warn::after { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+/* ---- Results ---- */
+.results-card { text-align: center; max-width: 520px; }
+.results-card .actions { justify-content: center; }
+.big-score { font: 900 clamp(3.6rem, 13vw, 6rem)/1 var(--display); font-stretch: 85%; margin: 0.05em 0 0.1em; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 0 40px color-mix(in srgb, var(--ore) 30%, transparent); }
+#res-best { margin: 0 0 0.8em; }
+.check { display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.85rem; color: var(--ink); padding: 0.4em 0.9em; border-radius: 999px; border: 1px solid var(--line); margin: 0; }
+.check:empty { display: none; }
+.check.ok { border-color: color-mix(in srgb, var(--lantern) 45%, var(--line)); }
+.check.ok::before { content: ""; width: 0.95em; height: 0.95em; border-radius: 50%; background: var(--lantern) center / 70% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.4l2.6 2.4L10 3.4' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); }
+.check.bad { color: var(--danger); border-color: var(--danger); }
+
+/* ---- How to play ---- */
+ul.how { padding: 0; margin: 0; list-style: none; }
+ul.how li { position: relative; margin: 0.65em 0; padding-left: 1.3em; color: color-mix(in srgb, var(--ink) 88%, var(--muted)); }
+ul.how li::before { content: ""; position: absolute; left: 0.1em; top: 0.62em; width: 6px; height: 6px; background: var(--ore); transform: rotate(45deg); }
+ul.how b { color: var(--ink); }
+kbd {
+  display: inline-block; min-width: 1.6em; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 12%, var(--panel)), var(--panel));
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em;
+  font: 600 0.78em/1.4 var(--mono); color: var(--ink);
+}
+
+/* ---- Settings ---- */
+.row { display: flex; align-items: center; gap: 1em; justify-content: space-between; margin: 0; padding: 0.85em 0; border-bottom: 1px solid var(--line); text-align: left; }
+.row:last-of-type { border-bottom: 0; }
+.row > span { font-weight: 600; }
+input[type="range"] { appearance: none; width: 52%; height: 22px; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ore) var(--fill, 50%), var(--line) var(--fill, 50%)); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ore); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--ink); border: 3px solid var(--ore); box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 3px solid var(--ore); }
+input.switch { appearance: none; position: relative; width: 42px; height: 24px; flex: none; margin: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background 160ms var(--ease-out); }
+input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); transition: transform 180ms var(--ease-out); }
+input.switch:checked { background: var(--ore); }
+input.switch:checked::after { transform: translateX(18px); background: #1A120A; }
+select {
+  appearance: none; color: var(--ink); background: var(--panel) right 0.7em center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23A99C88' stroke-width='1.6'/%3E%3C/svg%3E");
+  border: 1px solid var(--line); border-radius: 8px; padding: 0.5em 2.2em 0.5em 0.8em; cursor: pointer;
+}
+
+/* ---- Leaderboard ---- */
+.board-table { width: 100%; border-collapse: collapse; font: 0.85rem/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.board-table th, .board-table td { padding: 0.55em 0.4em; text-align: left; border-bottom: 1px solid var(--line); }
+.board-table th { color: var(--muted); font-weight: 600; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.board-table tbody tr:first-child td:first-child { color: var(--ore); font-weight: 700; }
+.board-table button { padding: 0.25em 0.7em; font-size: 0.78rem; }
+
+/* ---- Touch pad ---- */
+.pad { position: fixed; inset: auto 0 max(18px, env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 20px; z-index: 12; pointer-events: none; }
+.pad[hidden] { display: none; }
+.pad button { pointer-events: auto; background: rgb(20 16 12 / 0.55); color: var(--ink); border-color: rgb(255 255 255 / 0.14); backdrop-filter: blur(6px); touch-action: none; }
+.pad button:active { background: color-mix(in srgb, var(--ore) 35%, rgb(20 16 12 / 0.6)); }
+.dpad { display: grid; grid-template: repeat(3, 56px) / repeat(3, 56px); gap: 5px; }
+.dpad button { border-radius: 14px; padding: 0; display: grid; place-items: center; }
+.dpad button i { width: 0; height: 0; border: 8px solid transparent; border-bottom: 11px solid var(--ink); margin-top: -10px; }
+.dpad .up { grid-area: 1 / 2; } .dpad .left { grid-area: 2 / 1; } .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
+.boot-bar { height: 8px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; margin: 0.9em 0 0.2em; }
+.boot-bar i { display: block; height: 100%; width: 8%; border-radius: 99px; background: var(--ore); transition: width 0.35s ease; }
+.dpad .left i { transform: rotate(-90deg); margin: 0 0 0 -10px; } .dpad .right i { transform: rotate(90deg); margin: 0 -10px 0 0; } .dpad .down i { transform: rotate(180deg); margin: 10px 0 0; }
+.pad .place {
+  width: 98px; height: 98px; border-radius: 50%;
+  font: 800 1rem/1 var(--display); font-stretch: 85%; letter-spacing: 0.08em; text-transform: uppercase;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--band) 85%, white), var(--band) 70%);
+  border: 2px solid color-mix(in srgb, var(--band) 60%, white); box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.noscript { color: var(--ink); text-align: center; margin-top: 40vh; }
+
+/* ---- Crafted surfaces (third pass) ----
+   Nothing flat: the cards are dark oak boards in a brass frame with a rivet
+   at each corner, the main button is a thick brass plate that sinks when
+   pressed, the other buttons are riveted iron plates, and the Knocker
+   tiles are slots carved into the board. Grain is an SVG noise drawn by the
+   browser, so there is no image to fetch. Colours mix the token variables. */
+.card {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.34' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.62 0 0 0 0 0.42 0 0 0 0 0.24 0.45 0 0 0 -0.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --speck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.4 0.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  --rim: linear-gradient(160deg, color-mix(in srgb, var(--brass) 55%, white) 0%, var(--brass) 22%, color-mix(in srgb, var(--brass) 55%, black) 50%, color-mix(in srgb, var(--brass) 85%, white) 72%, color-mix(in srgb, var(--brass) 50%, black) 100%);
+  border: 3px solid transparent;
+  background:
+    radial-gradient(120% 55% at 50% -8%, color-mix(in srgb, var(--lantern) 13%, transparent), transparent 62%) padding-box,
+    radial-gradient(140% 90% at 50% 120%, rgb(0 0 0 / 0.45), transparent 60%) padding-box,
+    var(--speck) padding-box,
+    var(--grain) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 86%, var(--brass)), var(--paper)) padding-box,
+    var(--rim) border-box;
+  box-shadow:
+    inset 0 1px 0 rgb(255 236 200 / 0.10),
+    inset 0 0 0 1px rgb(0 0 0 / 0.55),
+    inset 0 18px 30px -22px rgb(255 220 160 / 0.18),
+    inset 0 -24px 40px -20px rgb(0 0 0 / 0.55),
+    0 2px 0 color-mix(in srgb, var(--brass) 40%, black),
+    0 30px 80px rgb(0 0 0 / 0.62),
+    0 0 0 1px rgb(0 0 0 / 0.55);
+}
+.card::before { left: 30px; right: 30px; top: 0; height: 1px; opacity: 0.55; }
+/* A rivet in each corner: a domed head with a highlight and a shadow. */
+.card::after {
+  content: ""; position: absolute; inset: 7px; pointer-events: none; border-radius: calc(var(--radius) - 6px);
+  --rivet: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--brass) 45%, white) 0 1.2px, var(--brass) 2.4px, color-mix(in srgb, var(--brass) 40%, black) 3.8px, rgb(0 0 0 / 0.5) 4.6px, transparent 5.4px);
+  background:
+    var(--rivet) left top / 12px 12px no-repeat,
+    var(--rivet) right top / 12px 12px no-repeat,
+    var(--rivet) left bottom / 12px 12px no-repeat,
+    var(--rivet) right bottom / 12px 12px no-repeat;
+}
+
+/* The main button: a thick brass plate, embossed letters, sinks when pressed. */
+button.primary {
+  background:
+    linear-gradient(180deg, rgb(255 248 230 / 0.55), rgb(255 248 230 / 0) 46%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ore) 82%, white), var(--ore) 42%, color-mix(in srgb, var(--ore) 70%, var(--brass)) 70%, color-mix(in srgb, var(--brass) 80%, black)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ore) 60%, white), color-mix(in srgb, var(--brass) 45%, black)) border-box;
+  border: 1.5px solid transparent;
+  color: color-mix(in srgb, var(--paper) 88%, var(--brass));
+  text-shadow: 0 1px 0 rgb(255 244 215 / 0.55), 0 -1px 0 rgb(60 36 10 / 0.35);
+  box-shadow:
+    inset 0 1px 0 rgb(255 250 235 / 0.7),
+    inset 0 -2px 0 rgb(90 55 15 / 0.35),
+    0 4px 0 color-mix(in srgb, var(--brass) 55%, black),
+    0 5px 0 rgb(0 0 0 / 0.45),
+    0 12px 22px rgb(0 0 0 / 0.45),
+    0 0 26px color-mix(in srgb, var(--ore) 22%, transparent);
+  transform: translateY(-2px);
+}
+button.primary:hover:not(:disabled) {
+  background:
+    linear-gradient(180deg, rgb(255 250 236 / 0.65), rgb(255 250 236 / 0) 46%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ore) 74%, white), color-mix(in srgb, var(--ore) 92%, white) 42%, var(--ore) 70%, color-mix(in srgb, var(--brass) 85%, black)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ore) 50%, white), color-mix(in srgb, var(--brass) 50%, black)) border-box;
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgb(255 250 235 / 0.8),
+    inset 0 -2px 0 rgb(90 55 15 / 0.35),
+    0 4px 0 color-mix(in srgb, var(--brass) 55%, black),
+    0 5px 0 rgb(0 0 0 / 0.45),
+    0 14px 26px rgb(0 0 0 / 0.45),
+    0 0 34px color-mix(in srgb, var(--ore) 34%, transparent);
+}
+button.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgb(70 40 10 / 0.45), 0 1px 0 color-mix(in srgb, var(--brass) 55%, black), 0 2px 6px rgb(0 0 0 / 0.5);
+}
+
+/* The other card buttons: dark iron plates with a bevel and two rivets. */
+.card .actions:not(.links) button:not(.primary) {
+  --stud: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--ink) 55%, var(--brass)) 0 0.8px, color-mix(in srgb, var(--brass) 60%, var(--line)) 1.6px, rgb(0 0 0 / 0.55) 2.6px, transparent 3.2px);
+  background:
+    var(--stud) 8px 50% / 8px 8px no-repeat padding-box,
+    var(--stud) calc(100% - 8px) 50% / 8px 8px no-repeat padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 0.10), rgb(255 255 255 / 0) 50%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ink) 14%, var(--panel)), color-mix(in srgb, var(--panel) 75%, black)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ink) 30%, var(--line)), rgb(0 0 0 / 0.8)) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 3px 0 rgb(0 0 0 / 0.55), 0 8px 14px rgb(0 0 0 / 0.35);
+  padding-left: 1.6em; padding-right: 1.6em;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.6);
+  transform: translateY(-1px);
+}
+.card .actions:not(.links) button:not(.primary):hover:not(:disabled) {
+  background:
+    var(--stud) 8px 50% / 8px 8px no-repeat padding-box,
+    var(--stud) calc(100% - 8px) 50% / 8px 8px no-repeat padding-box,
+    linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 50%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ink) 20%, var(--panel)), color-mix(in srgb, var(--panel) 80%, black)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--ore) 70%, white), color-mix(in srgb, var(--brass) 50%, black)) border-box;
+  border-color: transparent;
+}
+.card .actions:not(.links) button:not(.primary):active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.6), 0 1px 0 rgb(0 0 0 / 0.55);
+}
+
+/* Knocker tiles: slots carved into the board; the chosen one gets a brass edge. */
+.cast button {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.18)), color-mix(in srgb, var(--panel) 70%, var(--paper));
+  border-color: rgb(0 0 0 / 0.55);
+  box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.6), inset 0 -1px 0 rgb(255 236 200 / 0.05), 0 1px 0 rgb(255 236 200 / 0.08);
+}
+.cast button:hover:not(:disabled) { background: linear-gradient(180deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.1)), color-mix(in srgb, var(--panel) 80%, var(--ink)); }
+.cast button[aria-checked="true"] {
+  border-color: transparent;
+  background:
+    radial-gradient(120% 120% at 20% 50%, color-mix(in srgb, var(--ore) 22%, transparent), transparent 70%) padding-box,
+    linear-gradient(180deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.1)) padding-box,
+    linear-gradient(color-mix(in srgb, var(--panel) 80%, var(--ore)), color-mix(in srgb, var(--panel) 80%, var(--ore))) padding-box,
+    linear-gradient(160deg, color-mix(in srgb, var(--ore) 70%, white), var(--brass) 45%, color-mix(in srgb, var(--brass) 50%, black)) border-box;
+  box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.5), 0 6px 18px color-mix(in srgb, var(--ore) 20%, transparent);
+}
+
+/* Headings cut into the wood. */
+.card .kicker, .card .pick-heading { text-shadow: 0 1px 0 rgb(255 236 200 / 0.10), 0 -1px 0 rgb(0 0 0 / 0.7); }
+.card .pick-heading { display: flex; align-items: center; gap: 0.8em; }
+.card .pick-heading::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--brass) 70%, transparent), transparent); box-shadow: 0 1px 0 rgb(0 0 0 / 0.6); }
+
+/* ---- Small screens ---- */
+@media (max-width: 560px) {
+  .card { padding: 22px 18px 18px; max-height: calc(100dvh - 20px); }
+  .overlay { padding: 10px; }
+  .logo { font-size: 2.3rem; }
+  .tagline { font-size: 0.88rem; margin: 0.7em 0 1em; }
+  /* Nine portraits in one swipeable row, so the card fits a phone. */
+  .cast { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; }
+  .cast::-webkit-scrollbar { display: none; }
+  .cast button { flex: 0 0 92px; flex-direction: column; text-align: center; gap: 0.4em; padding: 0.6em 0.3em 0.5em; scroll-snap-align: start; }
+  .cast .portrait { width: 54px; height: 54px; }
+  .cast .who small { font-size: 0.68rem; }
+  .main-actions button:not(.big) { font-size: 0.85rem; padding: 0.6em 0.5em; }
+  .hud { padding: 4px; max-width: calc(100vw - 16px); }
+  .hud-block { min-width: 0; padding: 2px 7px; }
+  .hud-value { font-size: 1.15rem; }
+  .hud-icon { width: 18px; height: 18px; }
+  .hud-label { font-size: 0.52rem; letter-spacing: 0.1em; }
+  .hud-zone { display: none; }
+  .icon-btn { width: 32px; height: 32px; margin-left: 2px; }
+}
+@media (min-width: 561px) and (max-height: 920px) {
+  /* Short desktop windows (1280x800): address-all fit, adapted to the
+     wordmark/portraits — whole title card incl. pending line + footer. */
+  .card { padding: 18px 26px; }
+  .logo .wordmark { width: 17rem; }
+  .emblem, img.emblem { width: 3rem; }
+  .tagline { margin: 0.5em 0 0.7em; }
+  .card .pick-heading { margin-bottom: 0.5em; }
+  .cast { gap: 6px; }
+  .cast button { padding: 0.35em 0.6em 0.35em 0.4em; }
+  .cast .portrait { width: 40px; height: 40px; }
+  .actions { margin: 0.7em 0 0.3em; }
+  .actions button { padding: 0.5em 1em; }
+  button.big { padding: 0.5em 1.2em; }
+  #day-line { margin: 0.45em 0 0; }
+  .note { margin: 0.55em 0 0; padding: 0.45em 0.8em; }
+  .foot { margin-top: 0.6em; padding-top: 0.6em; }
+}
+@media (max-width: 1120px) {
+  .hud-zone { display: none; }
+}
+@media (max-height: 500px) {
+  /* Landscape phones (844x390): address-all one-screenful fit adapted to
+     main's wordmark/portraits — Play and every action visible, no scroll.
+     Main alone put Play below the fold (play verdict regression 2). */
+  .overlay { padding: 8px; }
+  .card { padding: 10px 18px; max-height: calc(100dvh - 16px); }
+  .kicker, .tagline { display: none; }
+  .brand { gap: 0.4em; }
+  .logo .wordmark { width: 11.5rem; }
+  .emblem, img.emblem { width: 2.2rem; }
+  .card .pick-heading { margin: 0.45em 0 0.35em; }
+  .cast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; overflow: visible; padding: 0; margin: 0; }
+  .cast button { flex: none; flex-direction: row; text-align: left; padding: 0.3em 0.45em; font-size: 0.82rem; gap: 0.4em; }
+  .cast .portrait { width: 26px; height: 26px; }
+  .cast .who b { font-size: 0.85rem; }
+  .cast .who small { display: none; }
+  .actions { margin-top: 0.55em; gap: 7px; }
+  .actions button { padding: 0.42em 0.85em; }
+  button.big { font-size: 1.05rem; padding: 0.42em 1em; }
+  .main-actions button.big { flex: 1 1 auto; }
+  .actions.links { margin-top: 0.15em; }
+  #day-line { margin: 0.35em 0 0; font-size: 0.84rem; }
+  .note { margin: 0.4em 0 0; padding: 0.35em 0.7em; font-size: 0.86rem; }
+  .foot { margin-top: 0.4em; padding-top: 0.4em; font-size: 0.68rem; }
+  .hud-zone { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
