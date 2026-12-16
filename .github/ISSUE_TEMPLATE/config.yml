@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🎮 Play Red Knock
+    url: https://amberesaiae.github.io/redknock/
+    about: The game in your browser. No wallet needed to play.
+  - name: 🏆 Today's leaderboard on chain
+    url: https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock
+    about: The realm's own page on the Gno.land Onyx testnet.

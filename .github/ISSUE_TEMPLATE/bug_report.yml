@@ -1,0 +1,60 @@
+name: 🐞 Bug report
+description: Something in the game, the realm or the tools doesn't work as it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to tell us. Every run in Red Knock is a replay, so a bug that comes with its day, seed and inputs can usually be played back exactly.
+
+        **Security problem?** Please don't file it here. Report it privately, as SECURITY.md in the repository root explains.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - The hosted page (amberesaiae.github.io/redknock)
+        - A local build (scripts/serve.mjs or dist/)
+        - The realm or its page on Gno.land
+        - Saving a run with Adena
+        - The rk command-line tool or a script
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect to see instead?
+      placeholder: My gnome walked through a charge instead of stopping in front of it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      description: The steps, as short as you can make them.
+      placeholder: |
+        1. Play today's run as Pip
+        2. Set a charge in the top-left corner
+        3. Walk right
+    validations:
+      required: true
+  - type: textarea
+    id: run-line
+    attributes:
+      label: The run, if you have it
+      description: |
+        After a run the browser's developer console shows a line starting with `[redknock]` (rules version, mode, day, seed, ticks, score, hash). The footer of the title card shows the day and rules version. Paste either here.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 133 on a laptop, Safari on an iPhone, ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, a short clip, or console errors. Please leave out keys, mnemonics and personal details.

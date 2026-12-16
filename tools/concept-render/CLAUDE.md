@@ -1,6 +1,6 @@
 # tools/concept-render/
 
-The first concept renderer: a Python signed-distance ray marcher that made docs/concepts/01-06. Rules: [../../CLAUDE.md](../../CLAUDE.md). Scorecard: [../../docs/scorecard.md](../../docs/scorecard.md).
+The first concept renderer: a Python signed-distance ray marcher that made docs/concepts/01-06. Rules: [../../CLAUDE.md](../../CLAUDE.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

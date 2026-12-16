@@ -200,11 +200,38 @@ func ends(px, py int, d uint8) (from, to, off int) {
 // flame never knocks a gnome that does not yet count as standing in it.
 // Rules spec 2.5 phases 2 and 7.
 func squareAt(px, py int, d uint8) int {
-	from, to, off := ends(px, py, d)
-	if off < Sub/2 {
-		return from
+	// ends worked out in place: it is on every hot path, and Gno charges
+	// for the call and its three results. squareRef in the tests is the
+	// plain form.
+	cx, cy := px/Sub, py/Sub
+	rx, ry := px%Sub, py%Sub
+	s := cy*W + cx
+	if rx == 0 && ry == 0 {
+		return s
 	}
-	return to
+	switch d {
+	case DirRight:
+		if rx < Sub/2 {
+			return s
+		}
+		return s + 1
+	case DirLeft:
+		if Sub-rx < Sub/2 {
+			return s + 1
+		}
+		return s
+	case DirDown:
+		if ry < Sub/2 {
+			return s
+		}
+		return s + W
+	case DirUp:
+		if Sub-ry < Sub/2 {
+			return s + W
+		}
+		return s
+	}
+	return s
 }
 
 func (gn *Gnome) square() int { return squareAt(gn.px, gn.py, gn.dir) }
@@ -216,6 +243,47 @@ func atCentre(px, py int) bool { return px%Sub == 0 && py%Sub == 0 }
 
 // solid reports whether nothing can enter a cell kind.
 func solid(k uint8) bool { return k != CellFloor }
+
+// countBreakNear sets Game.breakNear from the board: for each square, how
+// many of its four neighbours are breakable. New calls it once; after that
+// unbreak keeps it, since a square only ever stops being breakable.
+func (g *Game) countBreakNear() {
+	for s := 0; s < Squares; s++ {
+		n := uint8(0)
+		x := s % W
+		if s >= W && breakable(g.cells[s-W]) {
+			n++
+		}
+		if x < W-1 && breakable(g.cells[s+1]) {
+			n++
+		}
+		if s < Squares-W && breakable(g.cells[s+W]) {
+			n++
+		}
+		if x > 0 && breakable(g.cells[s-1]) {
+			n++
+		}
+		g.breakNear[s] = n
+	}
+}
+
+// unbreak updates Game.breakNear for square s, which was rock, ore or a
+// barrel and no longer is (it started cracking or filled).
+func (g *Game) unbreak(s int) {
+	x := s % W
+	if s >= W {
+		g.breakNear[s-W]--
+	}
+	if x < W-1 {
+		g.breakNear[s+1]--
+	}
+	if s < Squares-W {
+		g.breakNear[s+W]--
+	}
+	if x > 0 {
+		g.breakNear[s-1]--
+	}
+}
 
 // breakable reports whether a burst cracks this kind.
 func breakable(k uint8) bool { return k == CellRock || k == CellOre || k == CellBarrel }

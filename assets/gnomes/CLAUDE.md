@@ -1,6 +1,6 @@
 # assets/gnomes/
 
-The nine Knockers as glTF binary files, exported by tools/blender-gnomes. Rules: [../../CLAUDE.md](../../CLAUDE.md). Cast: [../../docs/character-bible.md](../../docs/character-bible.md). Scorecard: [../../docs/scorecard.md](../../docs/scorecard.md).
+The nine Knockers as glTF binary files, exported by tools/blender-gnomes. Rules: [../../CLAUDE.md](../../CLAUDE.md). Cast: [../../docs/character-bible.md](../../docs/character-bible.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

@@ -40,19 +40,32 @@ func submit(player string, today, day int, tape string, claimed int, height int6
 		panic("redknock: day closed")
 	}
 	res, err := engine.Replay(engine.DaySeed(day, engine.DaySalt), tape)
-	if err != nil {
-		code := 0
-		if e, ok := err.(engine.Error); ok {
-			code = e.Code()
-		}
-		panic(err.Error() + " (code " + num(code) + ")")
+	refuse(err)
+	return record(player, today, day, tape, claimed, res, height)
+}
+
+// refuse panics with a tape or replay error and its stable code.
+func refuse(err error) {
+	if err == nil {
+		return
 	}
+	code := 0
+	if e, ok := err.(engine.Error); ok {
+		code = e.Code()
+	}
+	panic(err.Error() + " (code " + num(code) + ")")
+}
+
+// record checks the claimed score against a verified replay and stores the
+// run. The forged-run refusal is its only panic and comes before any write.
+func record(player string, today, day int, tape string, claimed int, res engine.Result, height int64) int {
 	if res.Score != claimed {
 		panic("redknock: forged run: claimed " + num(claimed) + ", replay " + num(res.Score))
 	}
 
 	// From here on the run is genuine; writes start.
 	evictOld(today)
+	expireWaiting(today)
 	if rank := rankOfTape(day, player, tape); rank > 0 {
 		return rank // a resent transaction changes nothing
 	}
@@ -71,6 +84,118 @@ func submit(player string, today, day int, tape string, claimed int, height int6
 			"day", num(day), "player", player, "score", num(res.Score), "rank", num(rank))
 	}
 	return rank
+}
+
+// partTicks is how many ticks the first part of a two-part save checks.
+// Half of a full run, so each part of the heaviest run stays well below the
+// block gas limit. Realm spec 4.12.
+const partTicks = engine.RunTicks / 2
+
+// PartTicks is how many ticks a single SubmitRun is meant for: the client
+// saves a longer run in two parts, StartRun then FinishRun.
+func PartTicks() int { return partTicks }
+
+// StartRun is the first of two transactions that save a long run. It checks
+// the caller, the day and the whole tape, replays the first PartTicks ticks
+// and keeps that checked state for the caller, replacing any run the caller
+// already had waiting. It returns -1 when the run waits for FinishRun. A
+// tape of PartTicks ticks or fewer is checked and recorded at once, as
+// SubmitRun does, and its rank (0 if it did not place) is returned.
+//
+// It panics, and so stores nothing, on the same refusals as SubmitRun, and
+// when MaxWaiting runs are already waiting. Realm spec 4.12.
+func StartRun(cur realm, day int, tape string, claimed int) int {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("redknock: submit from a user account")
+	}
+	return start(caller.Address().String(), Today(), day, tape, claimed, runtime.ChainHeight())
+}
+
+// start is StartRun after the caller check, with the clock passed in.
+func start(player string, today, day int, tape string, claimed int, height int64) int {
+	if !board.Open(day, today) {
+		panic("redknock: day closed")
+	}
+	c, err := engine.StartCheck(engine.DaySeed(day, engine.DaySalt), tape)
+	refuse(err)
+	if c.Ticks() <= partTicks {
+		res, err := c.Finish(tape)
+		refuse(err)
+		return record(player, today, day, tape, claimed, res, height)
+	}
+	if rank := rankOfTape(day, player, tape); rank > 0 {
+		return rank // already recorded: nothing to wait for
+	}
+	refuse(c.Advance(tape, partTicks))
+
+	// The first part replayed; writes start.
+	evictOld(today)
+	expireWaiting(today)
+	if waitingFor(player) == nil && waitingCount() >= MaxWaiting {
+		panic("redknock: too many runs waiting, try again soon")
+	}
+	keepWaiting(player, &waitingRun{Day: day, Tape: tape, Claimed: claimed, Height: height, Check: c})
+	chain.Emit("RunStarted", "day", num(day), "player", player, "upTo", num(partTicks))
+	return -1
+}
+
+// FinishRun is the second of two transactions that save a long run. It
+// takes nothing from the caller but their address: it replays the rest of
+// the caller's waiting run from the state StartRun checked, refuses a
+// forged score, records the run and clears the waiting state. It returns the
+// rank on that day (1 is top) or 0 if it did not place.
+//
+// It panics, and so changes nothing, if the caller has no run waiting or
+// the run's day has closed. Realm spec 4.12.
+func FinishRun(cur realm) int {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("redknock: submit from a user account")
+	}
+	return finish(caller.Address().String(), Today(), runtime.ChainHeight())
+}
+
+// finish is FinishRun after the caller check, with the clock passed in.
+func finish(player string, today int, height int64) int {
+	w := waitingFor(player)
+	if w == nil {
+		panic("redknock: no run to finish")
+	}
+	if !board.Open(w.Day, today) {
+		panic("redknock: day closed")
+	}
+	res, err := w.Check.Finish(w.Tape)
+	refuse(err)
+	rank := record(player, today, w.Day, w.Tape, w.Claimed, res, height)
+	dropWaiting(player)
+	return rank
+}
+
+// CancelRun clears the caller's waiting run. It reports whether there was one.
+func CancelRun(cur realm) bool {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("redknock: submit from a user account")
+	}
+	return dropWaiting(caller.Address().String())
+}
+
+// PendingJSON is an address's waiting run, or {} when it has none:
+// {"day":D,"claimed":C,"upTo":U,"ticks":T,"height":H,"tape":"..."}. The
+// tape lets a client match the waiting run to the run it kept exactly.
+func PendingJSON(addr string) string {
+	w := waitingFor(addr)
+	if w == nil {
+		return "{}"
+	}
+	// A tape holds only the letters a to j and digits, so it needs no escaping.
+	return `{"day":` + num(w.Day) +
+		`,"claimed":` + num(w.Claimed) +
+		`,"upTo":` + num(w.Check.At()) +
+		`,"ticks":` + num(w.Check.Ticks()) +
+		`,"height":` + board.Itoa(w.Height) +
+		`,"tape":"` + w.Tape + `"}`
 }
 
 // Version is the rules version this realm replays with. The client compares

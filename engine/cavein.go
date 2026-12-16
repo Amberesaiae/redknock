@@ -115,8 +115,7 @@ func (g *Game) phaseCaveIn() {
 	if n >= CaveSquares {
 		return
 	}
-	order := caveOrder()
-	g.fill(order[n])
+	g.fill(g.cave[n])
 	g.caveIdx = n + 1
 }
 
@@ -126,14 +125,24 @@ func (g *Game) phaseCaveIn() {
 // its last flame or no open floor is left anywhere. The ceiling never
 // takes a full lantern in one fill. Rules spec 2.5 phase 8.
 func (g *Game) fill(s int) {
+	wasBreakable := breakable(g.cells[s])
 	g.cells[s] = CellFilled
+	if wasBreakable {
+		g.unbreak(s)
+	}
 	g.kit[s] = KitNone
 	if g.flame[s] > 0 {
+		for k := 0; k < g.burning; k++ {
+			if int(g.burnAt[k]) == s {
+				g.burnAt[k] = g.burnAt[g.burning-1]
+				break
+			}
+		}
 		g.burning--
 	}
 	g.flame[s] = 0
 	g.flameOwner[s] = -1
-	for f := 0; f < MaxFronts; f++ {
+	for f := 0; f < g.frontsHi; f++ {
 		if g.fronts[f].live && g.fronts[f].s == s {
 			g.fronts[f].live = false // a front does not run out of filled rock
 		}
@@ -197,7 +206,7 @@ func (g *Game) caveKnock(i, s int) {
 // up, right, down, left. A square with no flame, no charge and no other
 // gnome is preferred; failing that, any open floor; failing that, -1.
 func (g *Game) escapeSquare(i, s int) int {
-	order := caveOrder()
+	order := &g.cave
 	fillTick := func(sq int) int {
 		for n := 0; n < CaveSquares; n++ {
 			if order[n] == sq {

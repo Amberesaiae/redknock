@@ -8,7 +8,7 @@ Redknock: rival crews of gnome miners (the Knockers) blast each other with red-b
 
 - **The engineering foundations (read before writing code):** [docs/foundations/](docs/foundations/README.md): architecture, rules spec with every number, tape format, realm API and storage, client, tokens and art pipeline, testing, conventions, lifecycles, workflows and decision records, built on Esaiae's backend-first-principles method
 - The plan: [docs/build-plan.md](docs/build-plan.md)
-- The scorecard we judge every change by: [docs/scorecard.md](docs/scorecard.md)
+- The scorecard we judge every change by: `docs/scorecard.md` (kept in the private repo)
 - The world and what was cut: [docs/what-makes-redknock.md](docs/what-makes-redknock.md)
 - The cast: [docs/character-bible.md](docs/character-bible.md)
 - The code so far: `engine/` (the rules, Go, import-free), `board/` (leaderboard, JSON and Render pages, Go, import-free), `cmd/rk/` (command line), `cmd/wasm/` (browser bridge), `gno/p/redknock/` (generated Gno copies of engine and board) and `gno/r/redknock/` (the realm, hand-written). Check everything with `scripts/check.sh`.

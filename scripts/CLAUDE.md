@@ -9,6 +9,6 @@
 - `check-tokens.mjs` — checks `client/design/tokens.json`: schema, text contrast, distance from the danger colour.
 - `serve.mjs` — a static server for playing on this computer: serves only `client/` and `assets/`, only to 127.0.0.1; `--dist` serves the packed `dist/` at `/` as a static host would. Not a production host. `serve.test.mjs` checks it refuses everything else.
 - `pack.mjs` — copies what a browser needs into `dist/` (ignored by git) with a SHA256SUMS, all nine gnome models included (any pick plus rivals makes every model reachable). It publishes nothing. Normally run via `build-dist.sh`, which builds the rules first.
-- `public-copy.sh OUT` — writes the current commit, without the files that must never be public (personal data, other games' screenshots and studies), into a new directory for a fresh-history public repo, and reports leftover links and names to review. It creates no repo and pushes nothing. Its exclude list and [docs/submission-plan.md](../docs/submission-plan.md) change together.
+- `public-copy.sh OUT` — writes the current commit, without the files that must never be public (personal data, other games' screenshots and studies), into a new directory for a fresh-history public repo, and reports leftover links and names to review. It creates no repo and pushes nothing. Its exclude list and docs/submission-plan.md (kept in the private repo) change together.
 
 No script here publishes the site, deploys to a chain, signs anything or touches a wallet. A deploy script, when one exists, runs only on Esaiae's say-so.

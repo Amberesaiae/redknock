@@ -10,6 +10,7 @@ func blank() *Game {
 		}
 		g.kit[s] = KitNone
 	}
+	g.countBreakNear()
 	return g
 }
 

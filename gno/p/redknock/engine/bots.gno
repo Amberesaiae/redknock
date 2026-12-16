@@ -32,36 +32,37 @@ func (g *Game) blast(s, reach int, out, dist *[blastMax]int) int {
 	dist[0] = 0
 	n := 1
 	x, y := s%W, s/W
-	n = g.ray(s, -W, y, reach, out, dist, n)    // up
-	n = g.ray(s, 1, W-1-x, reach, out, dist, n) // right
-	n = g.ray(s, W, H-1-y, reach, out, dist, n) // down
-	n = g.ray(s, -1, x, reach, out, dist, n)    // left
-	return n
-}
-
-// ray adds the squares one arm of a burst lights: up to reach steps of off
-// from s, at most room steps before the edge, stopping at the first wall,
-// pillar or filled square and after the first square that is not floor.
-// room keeps a ray on the board, and a row and a column hold blastMax-1
-// squares besides s, so out never overflows.
-func (g *Game) ray(s, off, room, reach int, out, dist *[blastMax]int, n int) int {
-	if reach < room {
-		room = reach
-	}
-	t := s
-	for k := 1; k <= room; k++ {
-		t += off
-		if kind := g.cells[t]; kind != CellFloor {
-			if kind != CellWall && kind != CellPillar && kind != CellFilled {
-				out[n] = t // rock, ore, barrel or cracking: lit, and the arm stops
-				dist[n] = k
-				n++
-			}
-			break
+	// The four arms, up, right, down, left, in one loop so a burst costs one
+	// call. An arm stops at the first wall, pillar or filled square, and after
+	// the first square that is not floor (rock, ore, barrel and cracking light).
+	for d := 0; d < 4; d++ {
+		off, room := -W, y
+		switch d {
+		case 1:
+			off, room = 1, W-1-x
+		case 2:
+			off, room = W, H-1-y
+		case 3:
+			off, room = -1, x
 		}
-		out[n] = t
-		dist[n] = k
-		n++
+		if reach < room {
+			room = reach
+		}
+		t := s
+		for k := 1; k <= room; k++ {
+			t += off
+			if kind := g.cells[t]; kind != CellFloor {
+				if kind != CellWall && kind != CellPillar && kind != CellFilled {
+					out[n] = t // rock, ore, barrel or cracking: lit, and the arm stops
+					dist[n] = k
+					n++
+				}
+				break
+			}
+			out[n] = t
+			dist[n] = k
+			n++
+		}
 	}
 	return n
 }
@@ -108,21 +109,11 @@ func (g *Game) riskMap(risk *[Squares]int, extraSq, extraReach int) {
 // holds the spawns back, so a spawn square is priced at its held fill
 // tick, not its spiral place — once the fill is within caveHorizon.
 func (g *Game) riskMapEx(risk *[Squares]int, extraSq, extraReach, kickSlot, kickSq int) {
-	price := func(s, ticks int) {
-		if ticks < 0 {
-			ticks = 0
-		}
-		if r := safeDanger - ticks; r > risk[s] {
-			risk[s] = r
-		}
-	}
-	if left := g.burning; left > 0 {
-		for s := 0; s < Squares && left > 0; s++ {
-			if g.flame[s] > 0 {
-				risk[s] = safeDanger
-				left--
-			}
-		}
+	// Pricing a square at ticks means risk[s] = max(risk[s], safeDanger -
+	// max(ticks, 0)). It is written out at each use: in Gno a call costs
+	// as much as a dozen statements, and this runs every bot tick.
+	for k := 0; k < g.burning; k++ {
+		risk[g.burnAt[k]] = safeDanger
 	}
 	// Cave-in squares fill at a known tick: square n trembles from
 	// CaveTrembleTick(n) and fills CaveInWarn ticks later. Squares filling
@@ -136,33 +127,50 @@ func (g *Game) riskMapEx(risk *[Squares]int, extraSq, extraReach, kickSlot, kick
 		if hi > CaveSquares-1 {
 			hi = CaveSquares - 1
 		}
-		if lo <= hi {
-			order := caveOrder()
-			for n := lo; n <= hi; n++ {
-				price(order[n], CaveTrembleTick(n)+CaveInWarn-g.tick)
+		for n := lo; n <= hi; n++ {
+			ticks := CaveTrembleTick(n) + CaveInWarn - g.tick
+			if ticks < 0 {
+				ticks = 0
+			}
+			if s := g.cave[n]; safeDanger-ticks > risk[s] {
+				risk[s] = safeDanger - ticks
 			}
 		}
 	}
 	// Fronts already in flight, priced at arrival. frontAt[s] is the tick
 	// a pending front lights s, 0 when none does; it also chains any
-	// resting charge standing there.
+	// resting charge standing there. A front steps by a fixed offset up to
+	// the board's edge, as a burst's arm does (blast).
 	var frontAt [Squares]int
-	for f := 0; f < MaxFronts; f++ {
+	for f := 0; f < g.frontsHi; f++ {
 		fr := &g.fronts[f]
 		if !fr.live {
 			continue
 		}
 		t := fr.s
-		for k := 1; k <= fr.left; k++ {
-			t = neighbour(t, fr.dir)
-			if t < 0 {
-				break
-			}
+		off, room := 0, 0
+		switch fr.dir {
+		case DirUp:
+			off, room = -W, t/W
+		case DirRight:
+			off, room = 1, W-1-t%W
+		case DirDown:
+			off, room = W, H-1-t/W
+		case DirLeft:
+			off, room = -1, t%W
+		}
+		if fr.left < room {
+			room = fr.left
+		}
+		for k := 1; k <= room; k++ {
+			t += off
 			kind := g.cells[t]
 			if kind == CellWall || kind == CellPillar || kind == CellFilled {
 				break
 			}
-			price(t, k)
+			if safeDanger-k > risk[t] {
+				risk[t] = safeDanger - k
+			}
 			if frontAt[t] == 0 || k < frontAt[t] {
 				frontAt[t] = k
 			}
@@ -172,77 +180,120 @@ func (g *Game) riskMapEx(risk *[Squares]int, extraSq, extraReach, kickSlot, kick
 		}
 	}
 	// Burst times, with chains: a charge another burst's front reaches
-	// goes on the tick the front reaches it, no later than its fuse.
+	// goes on the tick the front reaches it, no later than its fuse. Each
+	// burst is kept as its square and the length of its four arms (the
+	// squares blast would list along up, right, down and left). The walk
+	// that measures the arms also prices them at the burst's own time; a
+	// burst a chain brings forward is priced again below. Pricing keeps the
+	// higher risk, and an earlier burst prices every square higher, so the
+	// map ends as if each burst were priced once at its settled time.
 	const slots = MaxCharges4 + 1
-	var sq, when, size [slots]int
-	var lit, dist [slots][blastMax]int
+	var sq, when, own [slots]int
+	var arms [slots][4]int
 	m := 0
 	for c := 0; c < MaxCharges4 && m < g.armed; c++ {
 		ch := &g.charges[c]
 		if ch.live {
-			sq[m], when[m] = g.burstSquare(ch), ch.fuse
 			if c == kickSlot {
 				sq[m] = kickSq
 			} else if ch.slide == DirNone {
-				// Resting on a lit square, or in a pending front's path,
-				// it bursts when the flame reaches it. A sliding or
-				// kicked charge is priced where it will burst; what
-				// reaches it on the way is not predicted (burstSquare).
-				if g.flame[sq[m]] > 0 && when[m] > 1 {
-					when[m] = 1
+				// A resting charge sits on its square (burstSquare without
+				// the call). Resting on a lit square, or in a pending
+				// front's path, it bursts when the flame reaches it. A
+				// sliding or kicked charge is priced where it will burst;
+				// what reaches it on the way is not predicted (burstSquare).
+				sq[m] = (ch.y/Sub)*W + ch.x/Sub
+			} else {
+				sq[m] = g.burstSquare(ch)
+			}
+			w := ch.fuse
+			if c != kickSlot && ch.slide == DirNone {
+				if g.flame[sq[m]] > 0 && w > 1 {
+					w = 1
 				}
-				if fa := frontAt[sq[m]]; fa > 0 && fa < when[m] {
-					when[m] = fa
+				if fa := frontAt[sq[m]]; fa > 0 && fa < w {
+					w = fa
 				}
 			}
-			size[m] = g.blast(sq[m], ch.reach, &lit[m], &dist[m])
+			when[m], own[m] = w, w
+			g.blastPrice(sq[m], ch.reach, w, risk, &arms[m])
 			m++
 		}
 	}
 	if extraSq >= 0 {
-		sq[m], when[m] = extraSq, FuseTicks
+		w := FuseTicks
 		if g.flame[extraSq] > 0 {
-			when[m] = 1
+			w = 1
 		}
-		if fa := frontAt[extraSq]; fa > 0 && fa < when[m] {
-			when[m] = fa
+		if fa := frontAt[extraSq]; fa > 0 && fa < w {
+			w = fa
 		}
-		size[m] = g.blast(extraSq, extraReach, &lit[m], &dist[m])
+		sq[m], when[m], own[m] = extraSq, w, w
+		g.blastPrice(extraSq, extraReach, w, risk, &arms[m])
 		m++
 	}
 	if m > 1 {
-		// at[s] is 1 + the first charge on square s, and same[c] the next
-		// charge on the same square, so a square looks up its charges at once.
-		var at [Squares]int
-		var same [slots]int
-		for c := m - 1; c >= 0; c-- {
-			same[c] = at[sq[c]]
-			at[sq[c]] = c + 1
+		// Each hit is an edge: charge a's front reaches charge b hitD ticks
+		// after a bursts. b is hit when it stands on a's square (0 ticks) or
+		// on one of a's arms, k squares out (k ticks). Each pair is looked
+		// at once, for both directions; each direction is hit at most once,
+		// as blast lists each square once.
+		var col, row [slots]int
+		for c := 0; c < m; c++ {
+			col[c], row[c] = sq[c]%W, sq[c]/W
 		}
-		// hitDist[a][b] is 1 + how far charge b sits from charge a along
-		// a's blast, 0 when b is not in it: a's front reaches b that many
-		// ticks after a bursts (the +1 keeps distance 0, same square,
-		// distinct from no hit).
-		var hitDist [slots][slots]int
+		const maxHits = slots * slots
+		var hitA, hitB, hitD [maxHits]int
+		e := 0
 		for a := 0; a < m; a++ {
-			for k := 0; k < size[a]; k++ {
-				for b := at[lit[a][k]]; b > 0; b = same[b-1] {
-					if b-1 != a {
-						hitDist[a][b-1] = dist[a][k] + 1
+			for b := a + 1; b < m; b++ {
+				if sq[b] == sq[a] {
+					hitA[e], hitB[e], hitD[e] = a, b, 0
+					hitA[e+1], hitB[e+1], hitD[e+1] = b, a, 0
+					e += 2
+				} else if col[b] == col[a] {
+					// k squares apart in one column: b above a uses a's up
+					// arm and b's down arm, and the other way round.
+					up, down := 0, 2
+					k := row[a] - row[b]
+					if k < 0 {
+						up, down, k = 2, 0, -k
+					}
+					if k <= arms[a][up] {
+						hitA[e], hitB[e], hitD[e] = a, b, k
+						e++
+					}
+					if k <= arms[b][down] {
+						hitA[e], hitB[e], hitD[e] = b, a, k
+						e++
+					}
+				} else if row[b] == row[a] {
+					right, left := 1, 3
+					k := col[b] - col[a]
+					if k < 0 {
+						right, left, k = 3, 1, -k
+					}
+					if k <= arms[a][right] {
+						hitA[e], hitB[e], hitD[e] = a, b, k
+						e++
+					}
+					if k <= arms[b][left] {
+						hitA[e], hitB[e], hitD[e] = b, a, k
+						e++
 					}
 				}
 			}
 		}
 		// The earliest time reaching each charge along any chain. Each round
-		// carries times one link further, so m rounds always settle.
-		for round := 0; round < m; round++ {
+		// carries times one link further, so m rounds always settle. The
+		// settled times are the shortest chains, whatever order the edges
+		// are relaxed in.
+		for round := 0; round < m && e > 0; round++ {
 			changed := false
-			for a := 0; a < m; a++ {
-				for b := 0; b < m; b++ {
-					if d := hitDist[a][b]; d > 0 && when[a]+d-1 < when[b] {
-						when[b] = when[a] + d - 1
-						changed = true
-					}
+			for x := 0; x < e; x++ {
+				if t := when[hitA[x]] + hitD[x]; t < when[hitB[x]] {
+					when[hitB[x]] = t
+					changed = true
 				}
 			}
 			if !changed {
@@ -250,11 +301,249 @@ func (g *Game) riskMapEx(risk *[Squares]int, extraSq, extraReach, kickSlot, kick
 			}
 		}
 	}
+	// A burst due before now (a hand-built state) is priced with the clamp
+	// once its time is settled; one a chain brought forward is priced again.
 	for c := 0; c < m; c++ {
-		for k := 0; k < size[c]; k++ {
-			price(lit[c][k], when[c]+dist[c][k])
+		if w := when[c]; w < 0 {
+			priceArmsClamped(risk, sq[c], w, &arms[c])
+		} else if w < own[c] {
+			priceArms(risk, sq[c], w, &arms[c])
 		}
 	}
+}
+
+// priceArms prices a burst from s due in w >= 0 ticks: its own square at w
+// and a square k out along an arm at w+k, keeping the higher risk.
+func priceArms(risk *[Squares]int, s, w int, arms *[4]int) {
+	v := safeDanger - w
+	t := s
+	if v > risk[t] {
+		risk[t] = v
+	}
+	for k := arms[0]; k > 0; k-- {
+		t -= W
+		v--
+		if v > risk[t] {
+			risk[t] = v
+		}
+	}
+	t, v = s, safeDanger-w
+	for k := arms[1]; k > 0; k-- {
+		t++
+		v--
+		if v > risk[t] {
+			risk[t] = v
+		}
+	}
+	t, v = s, safeDanger-w
+	for k := arms[2]; k > 0; k-- {
+		t += W
+		v--
+		if v > risk[t] {
+			risk[t] = v
+		}
+	}
+	t, v = s, safeDanger-w
+	for k := arms[3]; k > 0; k-- {
+		t--
+		v--
+		if v > risk[t] {
+			risk[t] = v
+		}
+	}
+}
+
+// priceArmsClamped prices a burst due w < 0 ticks from now: a square k out
+// burns in max(w+k, 0) ticks. A live charge's fuse is at least 1 after any
+// tick, so only a hand-built state takes this way.
+func priceArmsClamped(risk *[Squares]int, s, w int, arms *[4]int) {
+	offs := [4]int{-W, 1, W, -1}
+	if safeDanger > risk[s] {
+		risk[s] = safeDanger
+	}
+	for d := 0; d < 4; d++ {
+		t := s
+		for k := 1; k <= arms[d]; k++ {
+			t += offs[d]
+			ticks := w + k
+			if ticks < 0 {
+				ticks = 0
+			}
+			if safeDanger-ticks > risk[t] {
+				risk[t] = safeDanger - ticks
+			}
+		}
+	}
+}
+
+// blastPrice is blastArms that also prices each square it measures as
+// priceArms would, when w >= 0 (a burst due before now is left for
+// priceArmsClamped).
+func (g *Game) blastPrice(s, reach, w int, risk *[Squares]int, arms *[4]int) {
+	if w < 0 {
+		g.blastArms(s, reach, arms)
+		return
+	}
+	base := safeDanger - w
+	if base > risk[s] {
+		risk[s] = base
+	}
+	x, y := s%W, s/W
+	room := y
+	if reach < room {
+		room = reach
+	}
+	t, k, v := s, 0, base
+	for k < room {
+		t -= W
+		if kind := g.cells[t]; kind != CellFloor && (kind == CellWall || kind == CellPillar || kind == CellFilled) {
+			break
+		} else {
+			k++
+			v--
+			if v > risk[t] {
+				risk[t] = v
+			}
+			if kind != CellFloor {
+				break
+			}
+		}
+	}
+	arms[0] = k
+	room = W - 1 - x
+	if reach < room {
+		room = reach
+	}
+	t, k, v = s, 0, base
+	for k < room {
+		t++
+		if kind := g.cells[t]; kind != CellFloor && (kind == CellWall || kind == CellPillar || kind == CellFilled) {
+			break
+		} else {
+			k++
+			v--
+			if v > risk[t] {
+				risk[t] = v
+			}
+			if kind != CellFloor {
+				break
+			}
+		}
+	}
+	arms[1] = k
+	room = H - 1 - y
+	if reach < room {
+		room = reach
+	}
+	t, k, v = s, 0, base
+	for k < room {
+		t += W
+		if kind := g.cells[t]; kind != CellFloor && (kind == CellWall || kind == CellPillar || kind == CellFilled) {
+			break
+		} else {
+			k++
+			v--
+			if v > risk[t] {
+				risk[t] = v
+			}
+			if kind != CellFloor {
+				break
+			}
+		}
+	}
+	arms[2] = k
+	room = x
+	if reach < room {
+		room = reach
+	}
+	t, k, v = s, 0, base
+	for k < room {
+		t--
+		if kind := g.cells[t]; kind != CellFloor && (kind == CellWall || kind == CellPillar || kind == CellFilled) {
+			break
+		} else {
+			k++
+			v--
+			if v > risk[t] {
+				risk[t] = v
+			}
+			if kind != CellFloor {
+				break
+			}
+		}
+	}
+	arms[3] = k
+}
+
+// blastArms is blast keeping only the length of each arm: arms[d] is how
+// many squares blast would list along direction d (up, right, down, left),
+// k squares out at distance k.
+func (g *Game) blastArms(s, reach int, arms *[4]int) {
+	x, y := s%W, s/W
+	room := y
+	if reach < room {
+		room = reach
+	}
+	t, k := s, 0
+	for k < room {
+		t -= W
+		if kind := g.cells[t]; kind != CellFloor {
+			if kind != CellWall && kind != CellPillar && kind != CellFilled {
+				k++
+			}
+			break
+		}
+		k++
+	}
+	arms[0] = k
+	room = W - 1 - x
+	if reach < room {
+		room = reach
+	}
+	t, k = s, 0
+	for k < room {
+		t++
+		if kind := g.cells[t]; kind != CellFloor {
+			if kind != CellWall && kind != CellPillar && kind != CellFilled {
+				k++
+			}
+			break
+		}
+		k++
+	}
+	arms[1] = k
+	room = H - 1 - y
+	if reach < room {
+		room = reach
+	}
+	t, k = s, 0
+	for k < room {
+		t += W
+		if kind := g.cells[t]; kind != CellFloor {
+			if kind != CellWall && kind != CellPillar && kind != CellFilled {
+				k++
+			}
+			break
+		}
+		k++
+	}
+	arms[2] = k
+	room = x
+	if reach < room {
+		room = reach
+	}
+	t, k = s, 0
+	for k < room {
+		t--
+		if kind := g.cells[t]; kind != CellFloor {
+			if kind != CellWall && kind != CellPillar && kind != CellFilled {
+				k++
+			}
+			break
+		}
+		k++
+	}
+	arms[3] = k
 }
 
 // burstSquare is where a charge will burst: its own square, or, for a
@@ -371,19 +660,21 @@ func (g *Game) walkable(i, s int) bool {
 	if g.cells[s] != CellFloor || g.chargeOn(s, -1) >= 0 {
 		return false
 	}
+	// A gnome's claims and the square it leaves are ends' from and to; a
+	// standing gnome's are the square under it.
 	for j := 0; j < Gnomes; j++ {
 		o := &g.gnomes[j]
 		if j == i || o.out {
 			continue
 		}
-		from, to := claims(o)
-		if from == s || to == s {
-			return false
-		}
-		if o.dir != DirNone {
-			if leaving, _, _ := ends(o.px, o.py, o.dir); leaving == s {
+		if o.dir == DirNone {
+			if (o.py/Sub)*W+o.px/Sub == s {
 				return false
 			}
+			continue
+		}
+		if from, to, _ := ends(o.px, o.py, o.dir); from == s || to == s {
+			return false
 		}
 	}
 	return true
@@ -396,7 +687,8 @@ func (g *Game) walkable(i, s int) bool {
 // nearer; ties break by gnome index. It returns -1 when no rival is in.
 // Rules spec 2.9.
 func (g *Game) rivalTarget(i int) int {
-	s := g.gnomes[i].square()
+	b := &g.gnomes[i]
+	s := squareAt(b.px, b.py, b.dir)
 	sx, sy := s%W, s/W
 	best, bestKey := -1, 0
 	for j := 0; j < Gnomes; j++ {
@@ -404,7 +696,10 @@ func (g *Game) rivalTarget(i int) int {
 		if j == i || o.out {
 			continue
 		}
-		t := o.square()
+		t := (o.py/Sub)*W + o.px/Sub // square() of a standing gnome
+		if o.dir != DirNone {
+			t = squareAt(o.px, o.py, o.dir)
+		}
 		dx, dy := t%W-sx, t/W-sy
 		if dx < 0 {
 			dx = -dx
@@ -435,7 +730,11 @@ func (g *Game) rivalTarget(i int) int {
 // the player. The crews settle their own grudges first (rivalTarget), and
 // an always-fired shot at the player would focus-fire a cornered player.
 func (g *Game) rivalIsBot(i int) bool {
-	t := g.rivalTarget(i)
+	return g.rivalIsBotT(i, g.rivalTarget(i))
+}
+
+// rivalIsBotT is rivalIsBot with gnome i's rival target t already found.
+func (g *Game) rivalIsBotT(i, t int) bool {
 	for j := 1; j < Gnomes; j++ {
 		if j != i && !g.gnomes[j].out && g.gnomes[j].square() == t {
 			return true
@@ -452,7 +751,11 @@ func (g *Game) rivalIsBot(i int) bool {
 // floor, and t is not wall, pillar or filled; so this walks out from the
 // target instead of bursting from every square a search visits.
 func (g *Game) lineOf(i, reach int, out *[Squares]bool) {
-	t := g.rivalTarget(i)
+	g.lineOfT(g.rivalTarget(i), reach, out)
+}
+
+// lineOfT is lineOf with the rival target t already found.
+func (g *Game) lineOfT(t, reach int, out *[Squares]bool) {
 	if t < 0 {
 		return
 	}
@@ -460,20 +763,27 @@ func (g *Game) lineOf(i, reach int, out *[Squares]bool) {
 		return
 	}
 	x, y := t%W, t/W
+	// The squares within three steps of t: row y+dy holds x-r..x+r with
+	// r = 3-|dy|, clipped to the board. Walking only those squares costs a
+	// fraction of the gas of testing all 49 of the 7x7 block.
 	for dy := -3; dy <= 3; dy++ {
-		for dx := -3; dx <= 3; dx++ {
-			ax, ay := dx, dy
-			if ax < 0 {
-				ax = -ax
-			}
-			if ay < 0 {
-				ay = -ay
-			}
-			if ax+ay <= 3 && x+dx >= 0 && x+dx < W {
-				if u := t + dy*W + dx; u >= 0 && u < Squares {
-					out[u] = true
-				}
-			}
+		yy := y + dy
+		if yy < 0 || yy >= H {
+			continue
+		}
+		r := 3 - dy
+		if dy < 0 {
+			r = 3 + dy
+		}
+		lo, hi := x-r, x+r
+		if lo < 0 {
+			lo = 0
+		}
+		if hi > W-1 {
+			hi = W - 1
+		}
+		for u := yy*W + lo; u <= yy*W+hi; u++ {
+			out[u] = true
 		}
 	}
 	g.lineRay(t, -W, y, reach, out)
@@ -509,57 +819,51 @@ func (g *Game) botSearch(i, start int, risk *[Squares]int, goal int, allowStart 
 }
 
 func (g *Game) botSearchY(i, start int, risk *[Squares]int, goal int, allowStart, yield bool, extraMargin int) (uint8, bool) {
+	tgt := -1
+	if goal != 0 {
+		tgt = g.rivalTarget(i)
+	}
+	return g.botSearchT(i, start, risk, goal, allowStart, yield, extraMargin, tgt)
+}
+
+// botSearchT is botSearchY with gnome i's rival target already found (tgt,
+// read only by a goal search), so one think finds it once.
+//
+// It is written for gas (testing 7.7); botSearchTOld in the tests is the
+// plain form it replaced, and the two are checked against each other on
+// every think of real games. One array, st, holds what the plain form kept
+// in five: it starts as a copy of the board (any kind but floor is
+// nonzero), then marks the squares blocked by a charge or a gnome, the
+// trailing squares a later step may enter, and each square as it is
+// queued, so a neighbour is entered on one test of st and one of risk.
+// The search runs a ring of equal distance at a time, so no distance is
+// stored, and the first step of each path is kept by queue place.
+func (g *Game) botSearchT(i, start int, risk *[Squares]int, goal int, allowStart, yield bool, extraMargin, tgt int) (uint8, bool) {
 	// extraMargin is the ticks until the gnome reaches start when planning
 	// mid-step from the square being entered: every arrival is that much
 	// later, so every square must stay unburnt that much longer.
 	margin := botMargin(i)*ticksPerSquare + extraMargin
-	var line [Squares]bool
-	if goal != 0 {
-		g.lineOf(i, g.gnomes[i].reach, &line)
-	}
-	// seen holds the squares a charge or another gnome blocks, so they are
-	// never entered; squares that are not floor are checked as met. A
-	// trailing square another gnome is leaving may still be entered as the
-	// second or a later step of the path: by the time this gnome starts
-	// into it, the leader has arrived and any reversal aims at the
-	// leader's destination, not the trailing square. That is planning a
-	// follow. A square some gnome heads into or stands on is never
-	// trailing.
-	var seen, trailing, destClaim [Squares]bool
-	g.blockedBy(i, yield, &seen)
-	for j := 0; j < Gnomes; j++ {
-		o := &g.gnomes[j]
-		if j == i || o.out {
-			continue
-		}
-		_, to := claims(o)
-		destClaim[to] = true
-	}
-	for j := 0; j < Gnomes; j++ {
-		o := &g.gnomes[j]
-		if j == i || o.out || o.dir == DirNone {
-			continue
-		}
-		from, to, _ := ends(o.px, o.py, o.dir)
-		if from != to && !destClaim[from] && g.chargeOn(from, -1) < 0 &&
-			!(yield && g.contested(i, from)) {
-			trailing[from] = true
-		}
-	}
-	var queued [Squares]bool
-	var first [Squares]uint8
-	var dist [Squares]int
+	var st [Squares]uint8
+	var trail [Gnomes]int
+	nTrail := g.searchMarks(i, start, yield, &st, &trail)
+	// A neighbour t of a square at distance d is entered when st[t] is 0
+	// and it stays unburnt from halfway through the step into it until
+	// halfway through the step out: safeDanger-risk[t] > lim with
+	// lim = (d+1)*ticksPerSquare + ticksPerSquare/2 + margin, that is
+	// risk[t] < rl with rl = safeDanger - lim. A goal search never steps
+	// into a blast that has not gone off yet, so it needs risk[t] == 0,
+	// which is risk[t] < 1 (lim never comes near safeDanger).
 	var queue [Squares]int
-	head, tail := 0, 0
-	queue[tail] = start
-	tail++
-	queued[start] = true
-	seen[start] = true
-	// A square in line with the rival target is a second-class goal: the
-	// target moves, so chasing its line squares flips direction as it
-	// crosses rows. Kit and breakable-adjacent squares win if one is
-	// within two steps farther than the nearest line square.
-	lineFirst, lineDist := uint8(DirNone), -1
+	var firstQ [Squares]uint8 // first step of the path to queue[k]
+	queue[0] = start
+	head, tail := 0, 1
+	d := 0
+	rl := 1
+	rlStep := 0
+	if goal == 0 {
+		rl = safeDanger - ticksPerSquare - ticksPerSquare/2 - margin
+		rlStep = ticksPerSquare
+	}
 	// Hysteresis: a goal one step farther that keeps the held direction
 	// beats a nearer goal that reverses it. Without this, equidistant
 	// goals flip the intent back and forth between thinks and the gnome
@@ -572,87 +876,159 @@ func (g *Game) botSearchY(i, start int, risk *[Squares]int, goal int, allowStart
 			pref = g.gnomes[i].dir
 		}
 	}
+	// A square in line with the rival target is a second-class goal: the
+	// target moves, so chasing its line squares flips direction as it
+	// crosses rows. Kit and breakable-adjacent squares win if one is
+	// within two steps farther than the nearest line square.
+	lineFirst, lineDist := uint8(DirNone), -1
 	candFirst, candDist := uint8(DirNone), -1
+	// The start square: a goal only when allowStart.
+	if allowStart {
+		if risk[start] == 0 && (goal == 0 || g.cells[start] == CellFloor && g.kit[start] != KitNone || g.nextToBreakable(start)) {
+			return DirNone, true
+		}
+		if goal != 0 && risk[start] == 0 && g.inLineSq(tgt, g.gnomes[i].reach, start) {
+			lineFirst, lineDist = DirNone, 0
+		}
+	}
+	// The start's neighbours, up, right, down, left. A trailing square is
+	// never the first step.
+	if start >= W {
+		if t := start - W; st[t] == 0 && risk[t] < rl {
+			st[t] = stQueued
+			queue[tail] = t
+			firstQ[tail] = DirUp
+			tail++
+		}
+	}
+	if start%W < W-1 {
+		if t := start + 1; st[t] == 0 && risk[t] < rl {
+			st[t] = stQueued
+			queue[tail] = t
+			firstQ[tail] = DirRight
+			tail++
+		}
+	}
+	if start < Squares-W {
+		if t := start + W; st[t] == 0 && risk[t] < rl {
+			st[t] = stQueued
+			queue[tail] = t
+			firstQ[tail] = DirDown
+			tail++
+		}
+	}
+	if start%W > 0 {
+		if t := start - 1; st[t] == 0 && risk[t] < rl {
+			st[t] = stQueued
+			queue[tail] = t
+			firstQ[tail] = DirLeft
+			tail++
+		}
+	}
+	// From the second step on, a trailing square is open like any other.
+	for k := 0; k < nTrail; k++ {
+		if st[trail[k]] == stTrailing {
+			st[trail[k]] = 0
+		}
+	}
+	head = 1
+	rl -= rlStep
+	reach := g.gnomes[i].reach
+	lineState := 0 // 0 not worked out, 1 no line squares, 2 bounds below
+	tx, ty, upLo, downHi, leftLo, rightHi := 0, 0, 0, 0, 0, 0
+	// Every square queued after the start is open floor, so it is never on
+	// the wall ring and its four neighbours are on the board. A neighbour is
+	// tested before it is named: most tests fail, and naming costs gas.
 	for head < tail {
-		s := queue[head]
-		head++
-		if candDist >= 0 && dist[s] > candDist+1 {
+		d++
+		if candDist >= 0 && d > candDist+1 {
 			return candFirst, true
 		}
-		if lineDist >= 0 && dist[s] > lineDist+2 {
+		if lineDist >= 0 && d > lineDist+2 {
 			if candDist >= 0 {
 				return candFirst, true
 			}
 			return lineFirst, true
 		}
-		if s != start || allowStart {
-			switch g.botGoalTier(s, risk, goal, &line) {
-			case 1:
+		end := tail
+		for ; head < end; head++ {
+			s := queue[head]
+			fs := firstQ[head]
+			if goal == 0 {
+				// An escape takes the nearest square that never burns.
+				if risk[s] == 0 {
+					return fs, true
+				}
+			} else if g.kit[s]|g.breakNear[s] != 0 {
+				// Kit, or next to rock, ore or a barrel (a goal search
+				// queues only squares that never burn).
 				if candDist < 0 {
-					if pref == DirNone || first[s] == pref || s == start {
-						return first[s], true
+					if pref == DirNone || fs == pref {
+						return fs, true
 					}
-					candFirst, candDist = first[s], dist[s]
-				} else if first[s] == pref && dist[s] <= candDist+1 {
-					return first[s], true
+					candFirst, candDist = fs, d
+				} else if fs == pref {
+					return fs, true
 				}
-			case 2:
-				if lineDist < 0 {
-					lineFirst, lineDist = first[s], dist[s]
+			} else if lineDist < 0 {
+				// In line with the rival target (lineOfT's squares): within
+				// three steps of it, or on one of its rays, which reach
+				// rows upLo to downHi of its column and columns leftLo to
+				// rightHi of its row. Worked out on first need.
+				if lineState == 0 {
+					lineState = 1
+					if tgt >= 0 {
+						if kind := g.cells[tgt]; kind != CellWall && kind != CellPillar && kind != CellFilled {
+							lineState = 2
+							tx, ty = tgt%W, tgt/W
+							upLo, downHi, leftLo, rightHi = g.rayBounds(tgt, reach)
+						}
+					}
+				}
+				if lineState == 2 {
+					sx, sy := s%W, s/W
+					ax, ay := sx-tx, sy-ty
+					if ax < 0 {
+						ax = -ax
+					}
+					if ay < 0 {
+						ay = -ay
+					}
+					if ax+ay <= 3 || ax == 0 && sy >= upLo && sy <= downHi || ay == 0 && sx >= leftLo && sx <= rightHi {
+						lineFirst, lineDist = fs, d
+					}
 				}
 			}
-		}
-		x := s % W
-		edge := s < W || s >= Squares-W || x == 0 || x == W-1
-		arrive := (dist[s] + 1) * ticksPerSquare
-		for d := uint8(DirUp); d <= DirLeft; d++ {
-			var t int
-			if edge {
-				if t = neighbour(s, d); t < 0 {
-					continue
-				}
-			} else {
-				switch d {
-				case DirUp:
-					t = s - W
-				case DirRight:
-					t = s + 1
-				case DirDown:
-					t = s + W
-				default:
-					t = s - 1
-				}
-			}
-			if queued[t] || g.cells[t] != CellFloor {
-				continue
-			}
-			if seen[t] && !(trailing[t] && dist[s] >= 1) {
-				continue
-			}
-			// A square is the gnome's from halfway through the step into
-			// it until halfway through the step out, so it must stay
-			// unburnt until then, not just until the centre arrival.
-			if safeDanger-risk[t] <= arrive+ticksPerSquare/2+margin {
-				continue
-			}
-			if goal != 0 && risk[t] != 0 {
-				// Going somewhere worth going never means stepping into a
-				// blast that has not gone off yet: wait outside it. Only
-				// escaping crosses squares that will burn.
-				continue
-			}
-			queued[t] = true
-			dist[t] = dist[s] + 1
-			if s == start {
-				first[t] = d
-			} else {
-				first[t] = first[s]
-			}
-			if tail < Squares {
+			if st[s-W] == 0 && risk[s-W] < rl {
+				t := s - W
+				st[t] = stQueued
 				queue[tail] = t
+				firstQ[tail] = fs
+				tail++
+			}
+			if st[s+1] == 0 && risk[s+1] < rl {
+				t := s + 1
+				st[t] = stQueued
+				queue[tail] = t
+				firstQ[tail] = fs
+				tail++
+			}
+			if st[s+W] == 0 && risk[s+W] < rl {
+				t := s + W
+				st[t] = stQueued
+				queue[tail] = t
+				firstQ[tail] = fs
+				tail++
+			}
+			if st[s-1] == 0 && risk[s-1] < rl {
+				t := s - 1
+				st[t] = stQueued
+				queue[tail] = t
+				firstQ[tail] = fs
 				tail++
 			}
 		}
+		rl -= rlStep
 	}
 	if candDist >= 0 {
 		return candFirst, true
@@ -661,6 +1037,205 @@ func (g *Game) botSearchY(i, start int, risk *[Squares]int, goal int, allowStart
 		return lineFirst, true
 	}
 	return DirNone, false
+}
+
+// Marks in a search's square array st beyond the cell kinds (1 to 7).
+const (
+	stBlocked  = 8  // a gnome claims it, or is leaving it
+	stDest     = 9  // a gnome heads into it or stands on it
+	stYield    = 10 // another standing bot means to step into it
+	stCharge   = 11 // a live charge spans it
+	stTrailing = 12 // a square a gnome is leaving that a later step may enter
+	stQueued   = 13
+)
+
+// searchMarks fills st for gnome i's search from start: the board's cell
+// kinds, then the squares blockedBy marks (with yield, the contested ones
+// too), each nonzero, and the trailing squares (stTrailing), listed in
+// trail; it returns how many. Start is marked queued. A trailing square is
+// one a gnome other than i is leaving that is open floor, no gnome heads
+// into or stands on, no charge spans and, with yield, no bot means to step
+// into: by the time this gnome starts into it, the leader has arrived and
+// any reversal aims at the leader's destination. That is planning a
+// follow.
+func (g *Game) searchMarks(i, start int, yield bool, st *[Squares]uint8, trail *[Gnomes]int) int {
+	*st = g.cells
+	// Each other gnome still in spans ends' from and to; claims gives (from,
+	// to) for a standing or first-half gnome and (to, to) past halfway, and
+	// the square it leaves is marked either way, so both are blocked, and
+	// to is the square it heads into or stands on (stDest). A to mark always
+	// wins over a from mark, whichever gnome comes first. ends is written
+	// out: a standing gnome spans the square under it.
+	var movFrom, movTo [Gnomes]int // the moving gnomes' squares, nMov of them
+	nMov, others := 0, 0
+	for j := 0; j < Gnomes; j++ {
+		o := &g.gnomes[j]
+		if j == i || o.out {
+			continue
+		}
+		others++
+		f := (o.py/Sub)*W + o.px/Sub
+		if o.dir == DirNone {
+			st[f] = stDest
+			continue
+		}
+		t := f
+		if o.px%Sub != 0 || o.py%Sub != 0 {
+			switch o.dir {
+			case DirRight:
+				t = f + 1
+			case DirLeft:
+				f++
+			case DirDown:
+				t = f + W
+			case DirUp:
+				f += W
+			}
+		}
+		if st[f] != stDest {
+			st[f] = stBlocked
+		}
+		st[t] = stDest
+		movFrom[nMov], movTo[nMov] = f, t
+		nMov++
+	}
+	if others == 0 {
+		st[start] = stQueued
+		return 0
+	}
+	if yield {
+		// A standing bot stands on the square under it; it means to step
+		// where its intent points.
+		for j := 1; j < Gnomes; j++ {
+			o := &g.gnomes[j]
+			if j == i || o.out || o.dir != DirNone {
+				continue
+			}
+			if d := g.botIntent[j] % 5; d != DirNone {
+				if t := neighbour((o.py/Sub)*W+o.px/Sub, d); t >= 0 {
+					st[t] = stYield
+				}
+			}
+		}
+	}
+	left := g.armed
+	for c := 0; c < MaxCharges4 && left > 0; c++ {
+		ch := &g.charges[c]
+		if ch.live {
+			left--
+			if ch.slide == DirNone {
+				st[(ch.y/Sub)*W+ch.x/Sub] = stCharge
+			} else {
+				f, t, _ := ends(ch.x, ch.y, ch.slide)
+				st[f] = stCharge
+				st[t] = stCharge
+			}
+		}
+	}
+	n := 0
+	for k := 0; k < nMov; k++ {
+		if f := movFrom[k]; f != movTo[k] && st[f] == stBlocked && g.cells[f] == CellFloor {
+			st[f] = stTrailing
+			trail[n] = f
+			n++
+		}
+	}
+	st[start] = stQueued
+	return n
+}
+
+// rayBounds gives the extent of lineOfT's four rays from t with this
+// reach: the up ray reaches row upLo of t's column, the down ray row
+// downHi, the left ray column leftLo of t's row and the right ray column
+// rightHi. A ray runs up to reach squares, stopping at the board's edge and
+// after the first square that is not floor.
+func (g *Game) rayBounds(t, reach int) (upLo, downHi, leftLo, rightHi int) {
+	x, y := t%W, t/W
+	u, k := t, 0
+	for k < reach && k < y {
+		u -= W
+		k++
+		if g.cells[u] != CellFloor {
+			break
+		}
+	}
+	upLo = y - k
+	u, k = t, 0
+	for k < reach && k < H-1-y {
+		u += W
+		k++
+		if g.cells[u] != CellFloor {
+			break
+		}
+	}
+	downHi = y + k
+	u, k = t, 0
+	for k < reach && k < x {
+		u--
+		k++
+		if g.cells[u] != CellFloor {
+			break
+		}
+	}
+	leftLo = x - k
+	u, k = t, 0
+	for k < reach && k < W-1-x {
+		u++
+		k++
+		if g.cells[u] != CellFloor {
+			break
+		}
+	}
+	rightHi = x + k
+	return upLo, downHi, leftLo, rightHi
+}
+
+// inLineSq reports whether lineOfT(t, reach) would mark square s: within
+// three steps of t, or on one of t's four rays up to reach, a ray stopping
+// after the first square that is not floor. A goal search asks it only of
+// the squares it needs, instead of marking the whole set up front.
+func (g *Game) inLineSq(t, reach, s int) bool {
+	if t < 0 {
+		return false
+	}
+	if kind := g.cells[t]; kind == CellWall || kind == CellPillar || kind == CellFilled {
+		return false
+	}
+	dx, dy := s%W-t%W, s/W-t/W
+	ax, ay := dx, dy
+	if ax < 0 {
+		ax = -ax
+	}
+	if ay < 0 {
+		ay = -ay
+	}
+	if ax+ay <= 3 {
+		return true
+	}
+	off, k := 0, 0
+	switch {
+	case dy == 0 && ax <= reach:
+		off, k = 1, ax
+		if dx < 0 {
+			off = -1
+		}
+	case dx == 0 && ay <= reach:
+		off, k = W, ay
+		if dy < 0 {
+			off = -W
+		}
+	default:
+		return false
+	}
+	// Every square strictly between t and s must be floor.
+	u := t
+	for n := 1; n < k; n++ {
+		u += off
+		if g.cells[u] != CellFloor {
+			return false
+		}
+	}
+	return true
 }
 
 // botGoalTier ranks square s for this search: 1 a square worth going to
@@ -687,28 +1262,47 @@ func (g *Game) botGoalTier(s int, risk *[Squares]int, goal int, line *[Squares]b
 }
 
 func (g *Game) nextToBreakable(s int) bool {
-	x := s % W
-	return (s >= W && breakable(g.cells[s-W])) ||
-		(x < W-1 && breakable(g.cells[s+1])) ||
-		(s < Squares-W && breakable(g.cells[s+W])) ||
-		(x > 0 && breakable(g.cells[s-1]))
+	// Game.breakNear counts s's breakable neighbours (rock, ore, barrel).
+	return g.breakNear[s] != 0
 }
 
 // inLineWithRival reports whether a burst from s with this reach would reach
 // gnome i's rival target.
 func (g *Game) inLineWithRival(i, s, reach int) bool {
-	t := g.rivalTarget(i)
+	return g.inLineT(g.rivalTarget(i), s, reach)
+}
+
+// inLineT is inLineWithRival with the rival target t already found.
+func (g *Game) inLineT(t, s, reach int) bool {
 	if t < 0 || t == s {
 		return false
 	}
-	var lit, dist [blastMax]int
-	m := g.blast(s, reach, &lit, &dist)
-	for k := 1; k < m; k++ { // lit[0] is s
-		if lit[k] == t {
-			return true
+	// t is lit when it lies on one of the burst's arms: on s's row or
+	// column within reach, with open floor between, and not wall, pillar or
+	// filled itself (blast's arm rule, walked toward t alone).
+	off, k := 0, 0
+	if t/W == s/W {
+		off, k = 1, t-s
+	} else if t%W == s%W {
+		off, k = W, (t-s)/W
+	} else {
+		return false
+	}
+	if k < 0 {
+		off, k = -off, -k
+	}
+	if k > reach {
+		return false
+	}
+	u := s
+	for n := 1; n < k; n++ {
+		u += off
+		if g.cells[u] != CellFloor {
+			return false
 		}
 	}
-	return false
+	kind := g.cells[t]
+	return kind != CellWall && kind != CellPillar && kind != CellFilled
 }
 
 // knockTick estimates when standing on square t would knock gnome i: the
@@ -836,7 +1430,7 @@ func (g *Game) blastCovers(s, reach, target int) bool {
 //
 // A kick that cannot move the charge, or whose charge square another gnome
 // claims (phase 3 would refuse it), is never picked. Rules spec 2.9.
-func (g *Game) kickDir(i, s int, risk *[Squares]int, delay int) (uint8, bool) {
+func (g *Game) kickDir(i, s int, risk *[Squares]int, delay, tgt int) (uint8, bool) {
 	b := &g.gnomes[i]
 	if !b.boots {
 		return DirNone, false
@@ -887,7 +1481,10 @@ func (g *Game) kickDir(i, s int, risk *[Squares]int, delay int) (uint8, bool) {
 		}
 		attackScore := 0
 		if after[s] == 0 && !g.blastCovers(burstSq, ch.reach, s) {
-			target := g.rivalTarget(i)
+			target := tgt // -2: not found yet
+			if target == -2 {
+				target = g.rivalTarget(i)
+			}
 			for j := 0; j < Gnomes; j++ {
 				o := &g.gnomes[j]
 				if j == i || o.out {
@@ -933,7 +1530,7 @@ func (g *Game) kickDir(i, s int, risk *[Squares]int, delay int) (uint8, bool) {
 func (g *Game) botPlan(i, s int, risk *[Squares]int, delay int) (dir uint8, place, attack bool, escapeDir uint8) {
 	b := &g.gnomes[i]
 	if risk[s] != 0 {
-		kick, attack := g.kickDir(i, s, risk, delay)
+		kick, attack := g.kickDir(i, s, risk, delay, -2)
 		if attack {
 			return kick, false, false, DirNone
 		}
@@ -954,22 +1551,25 @@ func (g *Game) botPlan(i, s int, risk *[Squares]int, delay int) (dir uint8, plac
 		}
 		return g.leastBadAt(i, s, risk, delay), false, false, DirNone
 	}
-	if d, _ := g.kickDir(i, s, risk, delay); d != DirNone {
+	tgt := g.rivalTarget(i) // found once per think
+	if d, _ := g.kickDir(i, s, risk, delay, tgt); d != DirNone {
 		return d, false, false, DirNone
 	}
 	canPlace := b.dizzy == 0 && g.liveCharges(i) < b.charges && g.chargeOn(s, -1) < 0
-	attack = canPlace && g.inLineWithRival(i, s, b.reach) && g.rivalIsBot(i)
-	if canPlace && (attack || g.nextToBreakable(s) || g.inLineWithRival(i, s, b.reach)) {
+	inLine := canPlace && g.inLineT(tgt, s, b.reach)
+	attack = inLine && g.rivalIsBotT(i, tgt)
+	if canPlace && (attack || g.nextToBreakable(s) || inLine) {
 		var after [Squares]int
 		g.riskMap(&after, s, b.reach)
-		if d, ok := g.botSearchY(i, s, &after, 0, false, false, delay); ok {
-			// dir carries where to go if the eagerness roll fails, so
-			// a failed roll moves on instead of camping on the spot.
-			goalDir, _ := g.botSearch(i, s, risk, 1, false)
-			return goalDir, true, attack, d
+		if d, ok := g.botSearchT(i, s, &after, 0, false, false, delay, tgt); ok {
+			// dir is left for the caller: where to go if the eagerness
+			// roll fails (botGoalDir). Finding it only then saves a
+			// search on every placement; the search draws no randomness,
+			// so the answer is the same.
+			return DirNone, true, attack, d
 		}
 	}
-	if d, ok := g.botSearch(i, s, risk, 1, false); ok {
+	if d, ok := g.botSearchT(i, s, risk, 1, false, true, 0, tgt); ok {
 		return d, false, false, DirNone
 	}
 	return DirNone, false, false, DirNone
@@ -1053,8 +1653,8 @@ func (g *Game) botThink(i int, risk *[Squares]int, rng *uint32) int {
 		// instead of camping on the placing square rolling again:
 		// measured, camping is where the crews stop fighting. With
 		// nowhere to go it waits for the next think.
-		if dir != DirNone {
-			return int(dir)
+		if d, _ := g.botSearch(i, s, risk, 1, false); d != DirNone {
+			return int(d)
 		}
 		return 0
 	}

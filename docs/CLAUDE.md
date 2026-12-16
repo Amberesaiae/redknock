@@ -1,6 +1,6 @@
 # docs/
 
-Design, research and planning for Redknock. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [build-plan.md](build-plan.md). Scorecard: [scorecard.md](scorecard.md).
+Design, research and planning for Redknock. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [build-plan.md](build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Which doc wins
 

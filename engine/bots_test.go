@@ -47,6 +47,7 @@ func TestBotPlacesOnlyWithAnEscape(t *testing.T) {
 	g.put(3, sq(9, 9))
 	g.cells[sq(10, 1)] = CellRock
 	g.cells[sq(11, 2)] = CellRock
+	g.countBreakNear()
 	var risk [Squares]int
 	g.riskMap(&risk, -1, 0)
 	for k := 0; k < 50; k++ {
@@ -183,6 +184,7 @@ func TestBotBoxedEscapeLeastBad(t *testing.T) {
 		sq(5, 3), sq(7, 5), sq(5, 7), sq(3, 5)} {
 		g.cells[s] = CellRock
 	}
+	g.countBreakNear()
 	var risk [Squares]int
 	risk[sq(5, 5)] = safeDanger - 5  // own square burns in 5
 	risk[sq(5, 4)] = safeDanger - 4  // up burns sooner
@@ -195,7 +197,7 @@ func TestBotBoxedEscapeLeastBad(t *testing.T) {
 	// The right neighbour is burning now but its flame dies in 2 ticks,
 	// before the bot's square becomes it halfway through the step.
 	g.flame[sq(6, 5)] = 2
-	g.burning = 1
+	rebuildBurning(g)
 	risk[sq(6, 5)] = safeDanger
 	if d := g.leastBad(1, sq(5, 5), &risk); d != DirRight {
 		t.Fatalf("least-bad chose %d, want DirRight (flame expires first)", d)
@@ -205,7 +207,7 @@ func TestBotBoxedEscapeLeastBad(t *testing.T) {
 	risk[sq(5, 6)] = safeDanger - 4
 	risk[sq(4, 5)] = safeDanger - 4
 	g.flame[sq(6, 5)] = 0
-	g.burning = 0
+	rebuildBurning(g)
 	if d := g.leastBad(1, sq(5, 5), &risk); d != DirNone {
 		t.Fatalf("least-bad chose %d, want DirNone (staying knocks latest)", d)
 	}
@@ -217,6 +219,7 @@ func TestDangerMapSlidingChargeFutureSquare(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(8, 5)] = CellRock
+	g.countBreakNear()
 	c := g.addCharge(0, sq(3, 5), 60, 2)
 	g.charges[c].slide = DirRight
 	var danger [Squares]int
@@ -239,6 +242,7 @@ func TestBotGoalSearchYieldsContestedSquare(t *testing.T) {
 	g.put(1, sq(4, 3))
 	g.botIntent[1] = DirRight // bot 1 means to step into (5,3)
 	g.cells[sq(5, 4)] = CellRock
+	g.countBreakNear()
 	var risk [Squares]int
 	// (5,3) is next to the rock, so it is the nearest goal square, but it
 	// is contested: the search must go another way, not down into it.
@@ -258,6 +262,7 @@ func TestBotPlansCornerTurnMidStep(t *testing.T) {
 	g.gnomes[1].dir = DirRight
 	g.cells[sq(5, 3)] = CellRock // (5,4) is next to a breakable: the goal, straight up
 	g.cells[sq(6, 5)] = CellWall // straight on is shut
+	g.countBreakNear()
 	var risk [Squares]int
 	g.riskMap(&risk, -1, 0)
 	if d := g.botThink(1, &risk, &g.rngBots); d != DirUp {
@@ -275,6 +280,7 @@ func TestBotPlacesOnTheMove(t *testing.T) {
 	g.gnomes[1].px += 12 // past halfway into (6,5): placement square is (6,5)
 	g.gnomes[1].dir = DirRight
 	g.cells[sq(6, 4)] = CellRock
+	g.countBreakNear()
 	var risk [Squares]int
 	g.riskMap(&risk, -1, 0)
 	placed := false
@@ -319,6 +325,7 @@ func TestBotFollowVacatedAndTrailingSquares(t *testing.T) {
 	}
 	g.cells[sq(5, 4)] = CellRock // (5,5) is the goal square
 	g.cells[sq(5, 6)] = CellWall
+	g.countBreakNear()
 	var risk [Squares]int
 	if d, ok := g.botSearch(1, sq(3, 5), &risk, 1, false); !ok || d != DirRight {
 		t.Fatalf("goal search chose %d ok=%v, want DirRight through the trailing square", d, ok)
@@ -352,6 +359,7 @@ func TestBotDoesNotKickSuicidally(t *testing.T) {
 	g.put(3, sq(11, 9))
 	g.gnomes[1].boots = true
 	g.cells[sq(8, 5)] = CellWall // kicked charge rests (7,5), blast lights (7,6) and (5,5)
+	g.countBreakNear()
 	g.addCharge(2, sq(6, 5), 30, 2)
 	var risk [Squares]int
 	g.riskMap(&risk, -1, 0)
@@ -374,6 +382,7 @@ func TestBotKicksChargeAwayWhenBoxed(t *testing.T) {
 	}
 	g.cells[sq(2, 5)] = CellWall
 	g.cells[sq(9, 5)] = CellWall
+	g.countBreakNear()
 	g.addCharge(2, sq(6, 5), 8, 2) // kicked right, rests (8,5), blast misses (5,5)
 	var risk [Squares]int
 	g.riskMap(&risk, -1, 0)
@@ -429,6 +438,7 @@ func TestDangerMapPricesPendingFront(t *testing.T) {
 	g := blank()
 	g.park()
 	g.fronts[0] = Front{live: true, s: sq(3, 5), dir: DirRight, left: 4, owner: 2}
+	g.frontsHi = 1
 	g.addCharge(2, sq(5, 5), 50, 2) // front reaches it in 2; it bursts then
 	var danger [Squares]int
 	g.dangerMap(&danger, -1, 0)

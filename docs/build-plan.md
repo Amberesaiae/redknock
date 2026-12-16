@@ -10,7 +10,7 @@ Deadline: DoraHacks closes **18 December 2026, 01:00 UTC**. Judging: technical 4
 
 ## 0. Changes on 13 Dec, 20:20 UTC (these win over the sections below)
 
-The [scorecard](scorecard.md) is now the ruling for every choice, and [What makes Redknock](what-makes-redknock.md) holds the canon. Where a section below still says otherwise, this list wins:
+The scorecard (`docs/scorecard.md`, kept in the private repo) is now the ruling for every choice, and [What makes Redknock](what-makes-redknock.md) holds the canon. Where a section below still says otherwise, this list wins:
 
 - **Charges, not bombs.** The knock is the **red-band knock charge**: three paper-wrapped sticks with a red band, a sputtering fuse and a spark in its owner's lantern colour. Mechanics are unchanged (fuse 60 ticks, flame 10 ticks, chains, kick). Gnomes are **knocked silly**, never killed.
 - **Lanterns are three flames.** A knock costs one flame; dizzy for 40 ticks; out at zero. The flame is the player colour.

@@ -10,9 +10,10 @@ link added at the top of the Build Details, before **18 December 2026,
 - **Play:** <https://amberesaiae.github.io/redknock/> — keyboard, no wallet
   needed to play; saving a run takes one Adena approval.
 - **Testnet realm (gnoweb):**
-  <https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock:home>
-  (the `:home` suffix is required — the bare realm URL renders the realm's
-  not-found page).
+  <https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>
+  (use the bare realm URL. Checked live 16 December 2026 at 01:20 UTC: the
+  bare URL shows today's leaderboard, and `:home` shows it under a "That
+  page was not found" line until the Render fix lands with the next deploy).
 - **Realm path:** `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock`
 - **Demo video (live gameplay, 37s):**
   <https://amberesaiae.github.io/redknock/red-knock-live.mp4>
@@ -75,3 +76,42 @@ wallet; only saving a run talks to the chain.
   deploy and add the mainnet gnoweb link at the top of the Build Details
   before 18 December 2026, 01:00 UTC. Mainnet is required for judging
   and prizes.
+
+## Testnet v1 (two-part save) — deployed 16 December 2026 ~11:00 UTC
+
+The v0 realm above has only `SubmitRun`; the two-part save
+(`StartRun`/`FinishRun`, decision 0013) needed new paths, since a
+published path can never republish. Deployed beside v0, same namespace,
+from private main `a6e18e9` plus the settings-regex fix (versioned realm
+paths now validate) via `scripts/prepare-deploy.sh --version v1`:
+
+| Package | Path | Height | Gas used | Tx |
+| --- | --- | --- | --- | --- |
+| engine | `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/engine/v1` | 1899376 | 159,322,745 | `K34srwrJUVj2IKDa+O6Bod50H7ePaOigIqHV0jM5Y50=` |
+| board | `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/board/v1` | 1899379 | 24,726,500 | `9axOxpDqMB5U4snlQDzLNOOzVItRu2XDLG4gMxzfOGA=` |
+| realm | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` | 1899395 | 61,918,661 | `Wbz1cvlQ0jMcExusRIXSdrmZOT6hibamIANWMXBZQ9s=` |
+
+Simulate-then-send each. Gas fee must cover gas-wanted at
+1ugnot/1000gas (5000ugnot was refused in ante for the engine; 200000 /
+100000ugnot used). One realm broadcast hit a proxy 502 with unknown
+outcome; state was checked (not landed) before resending. Queries
+returned InvalidPkgPath for ~a minute after the realm landed (node lag),
+then resolved — wait and re-query before concluding a deploy failed.
+Balance after: 179,642,800ugnot, sequence 7 (v1 deploy spent
+~11.4 GNOT including fees and storage deposits).
+
+Verified live: gnoweb
+<https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1>
+200; `DayInfoJSON()` day 20803 rules 4; `Version()` 4;
+`LeaderboardJSON(20803)` `[]`; `PartTicks()` 1200; `qrender :home`
+renders the board with Play link. Forged two-part save refused read-only
+via `vm/qeval`: `StartRun(20803,"forged",999999)` → tape symbol code 2;
+empty tape → code 1; `FinishRun()` with nothing waiting →
+`redknock: no run to finish`; `PendingJSON(deployer)` → `{}`.
+`gno test` (v1.8.0 examples workspace): engine, board and realm all PASS
+(realm 178.8s). Client tests 151/151.
+
+The hosted client now points at the v1 realm
+(`realmPath .../redknock/v1` in settings.js). Still to prove live: a
+real run saved through Adena (two approvals for a long run) — needs the
+wallet owner's approval. Mainnet remains pending Amber's go.

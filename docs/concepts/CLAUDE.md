@@ -1,6 +1,6 @@
 # docs/concepts/
 
-Concept images of the planned look: the first six signed-distance renders from tools/concept-render, and the Blender character renders in characters/. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: [../scorecard.md](../scorecard.md).
+Concept images of the planned look: the first six signed-distance renders from tools/concept-render, and the Blender character renders in characters/. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

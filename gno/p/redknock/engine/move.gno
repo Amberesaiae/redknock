@@ -15,6 +15,14 @@ func (g *Game) chargeOn(s, skip int) int {
 		if c == skip {
 			continue
 		}
+		if ch.slide == DirNone {
+			// ends with no direction gives the square under (x, y) twice,
+			// so a resting charge needs no call.
+			if (ch.y/Sub)*W+ch.x/Sub == s {
+				return c
+			}
+			continue
+		}
 		from, to, _ := ends(ch.x, ch.y, ch.slide)
 		if from == s || to == s {
 			return c
@@ -31,11 +39,37 @@ func (g *Game) chargeOn(s, skip int) int {
 // standing or first-half gnome claims both squares it spans (from == to
 // when standing); a second-half gnome claims only to (from == to).
 func claims(gn *Gnome) (from, to int) {
-	f, t, off := ends(gn.px, gn.py, gn.dir)
-	if off > Sub/2 {
-		return t, t
+	// ends worked out in place, as in squareAt; claimsRef in the tests is
+	// the plain form.
+	cx, cy := gn.px/Sub, gn.py/Sub
+	rx, ry := gn.px%Sub, gn.py%Sub
+	s := cy*W + cx
+	if rx == 0 && ry == 0 {
+		return s, s
 	}
-	return f, t
+	switch gn.dir {
+	case DirRight:
+		if rx > Sub/2 {
+			return s + 1, s + 1
+		}
+		return s, s + 1
+	case DirLeft:
+		if Sub-rx > Sub/2 {
+			return s, s
+		}
+		return s + 1, s
+	case DirDown:
+		if ry > Sub/2 {
+			return s + W, s + W
+		}
+		return s, s + W
+	case DirUp:
+		if Sub-ry > Sub/2 {
+			return s, s
+		}
+		return s + W, s
+	}
+	return s, s
 }
 
 // gnomeOcc marks every square a gnome that is not out claims (see claims).
@@ -148,18 +182,50 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 		if gn.out {
 			continue
 		}
-		from, to := claims(gn)
-		claimMask[from] |= 1 << i
-		claimMask[to] |= 1 << i
+		// claims written out: the square under a standing gnome; mid-step
+		// the square it heads into, and the square it leaves for the first
+		// half of the step (exactly halfway still counts).
+		bit := 1 << i
+		s := (gn.py/Sub)*W + gn.px/Sub
+		rx, ry := gn.px%Sub, gn.py%Sub
+		if gn.dir == DirNone || rx == 0 && ry == 0 {
+			claimMask[s] |= bit
+			continue
+		}
+		switch gn.dir {
+		case DirRight:
+			claimMask[s+1] |= bit
+			if rx <= Sub/2 {
+				claimMask[s] |= bit
+			}
+		case DirLeft:
+			claimMask[s] |= bit
+			if rx >= Sub/2 {
+				claimMask[s+1] |= bit
+			}
+		case DirDown:
+			claimMask[s+W] |= bit
+			if ry <= Sub/2 {
+				claimMask[s] |= bit
+			}
+		case DirUp:
+			claimMask[s] |= bit
+			if ry >= Sub/2 {
+				claimMask[s+W] |= bit
+			}
+		}
 	}
 	// Pass 1: raw step intents. A standing gnome steps from its square; a
 	// gnome one tick from its centre with a buffered turn steps from that
 	// centre. Reversals and kicks resolve here, as before.
-	var rawFrom, rawTo, swapWith, revTo [Gnomes]int
+	// -1 for every gnome: none yet. The literal has one entry a gnome, so a
+	// change of Gnomes fails on the first index past it.
+	rawFrom := [...]int{-1, -1, -1, -1}
+	rawTo, swapWith, revTo, want := rawFrom, rawFrom, rawFrom, rawFrom
 	var rawDir [Gnomes]uint8
 	var cut [Gnomes]bool
+	anyRaw, anyRev := false, false // nothing to resolve on most ticks
 	for i := 0; i < Gnomes; i++ {
-		rawFrom[i], rawTo[i], swapWith[i], revTo[i] = -1, -1, -1, -1
 		gn := &g.gnomes[i]
 		if gn.out {
 			gn.turn = DirNone
@@ -167,20 +233,23 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 		}
 		d := uint8(inputs[i] % 5)
 		if gn.dir != DirNone {
-			switch {
-			case d != DirNone && d == opposite(gn.dir):
-				// Reversing mid-step is allowed and immediate, but the
-				// decision waits until every intent is known (below): a
-				// follower starting into the vacated square this same
-				// tick claims nothing in the snapshot yet, and reversing
-				// into it would stack both gnomes on that centre.
-				from, _, _ := ends(gn.px, gn.py, gn.dir)
-				revTo[i] = from
-				gn.turn = DirNone
-				continue
-			case d == gn.dir:
+			if d == gn.dir {
 				gn.turn = DirNone // straight ahead cancels a buffered turn
-			case d != DirNone:
+				continue
+			}
+			if d != DirNone {
+				if d == opposite(gn.dir) {
+					// Reversing mid-step is allowed and immediate, but the
+					// decision waits until every intent is known (below): a
+					// follower starting into the vacated square this same
+					// tick claims nothing in the snapshot yet, and reversing
+					// into it would stack both gnomes on that centre.
+					from, _, _ := ends(gn.px, gn.py, gn.dir)
+					revTo[i] = from
+					anyRev = true
+					gn.turn = DirNone
+					continue
+				}
 				gn.turn = d // perpendicular: buffer the corner turn
 			}
 			if gn.turn == DirNone {
@@ -194,6 +263,7 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 			rawDir[i] = gn.turn
 			rawTo[i] = neighbour(to, gn.turn)
 			cut[i] = true
+			anyRaw = true
 			continue
 		}
 		gn.turn = DirNone // a buffered turn never survives standing
@@ -214,86 +284,94 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 		rawFrom[i] = s
 		rawDir[i] = d
 		rawTo[i] = t
+		anyRaw = true
 	}
 	// Pass 2: a raw intent starts only if its target is open floor with no
 	// charge and no other gnome claiming it — unless the one claimant is
 	// itself stepping into this gnome's from-square (shouldering past).
-	var want [Gnomes]int
-	for i := 0; i < Gnomes; i++ {
-		want[i] = -1
-		t := rawTo[i]
-		if rawDir[i] == DirNone || t < 0 || solid(g.cells[t]) || g.chargeOn(t, -1) >= 0 {
-			continue
-		}
-		others := claimMask[t] &^ (1 << i)
-		if others == 0 {
-			want[i] = t
-			continue
-		}
-		for j := 0; j < Gnomes; j++ {
-			if others == 1<<j && rawTo[j] == rawFrom[i] && g.chargeOn(rawFrom[i], -1) < 0 {
-				want[i] = t
-				swapWith[i] = j
-			}
-		}
-	}
-	// Two gnomes aiming at one square are both blocked. A shoulder-past
-	// whose partner is blocked (or never started) is blocked too: nobody
-	// steps into a gnome that is staying put.
+	// Ticks with no raw intent (most) skip passes 2 to 4, and ticks with
+	// no reversal skip that pass: each would find nothing to do.
 	var blocked [Gnomes]bool
-	for i := 0; i < Gnomes; i++ {
-		if want[i] < 0 {
-			continue
-		}
-		for j := i + 1; j < Gnomes; j++ {
-			if want[j] >= 0 && want[i] == want[j] {
-				blocked[i] = true
-				blocked[j] = true
+	if anyRaw {
+		for i := 0; i < Gnomes; i++ {
+			want[i] = -1
+			t := rawTo[i]
+			if rawDir[i] == DirNone || t < 0 || solid(g.cells[t]) || g.chargeOn(t, -1) >= 0 {
+				continue
+			}
+			others := claimMask[t] &^ (1 << i)
+			if others == 0 {
+				want[i] = t
+				continue
+			}
+			for j := 0; j < Gnomes; j++ {
+				if others == 1<<j && rawTo[j] == rawFrom[i] && g.chargeOn(rawFrom[i], -1) < 0 {
+					want[i] = t
+					swapWith[i] = j
+				}
 			}
 		}
-	}
-	for changed := true; changed; {
-		changed = false
+		// Two gnomes aiming at one square are both blocked. A shoulder-past
+		// whose partner is blocked (or never started) is blocked too: nobody
+		// steps into a gnome that is staying put.
 		for i := 0; i < Gnomes; i++ {
-			if want[i] >= 0 && !blocked[i] && swapWith[i] >= 0 {
-				if j := swapWith[i]; want[j] < 0 || blocked[j] {
+			if want[i] < 0 {
+				continue
+			}
+			for j := i + 1; j < Gnomes; j++ {
+				if want[j] >= 0 && want[i] == want[j] {
 					blocked[i] = true
-					changed = true
+					blocked[j] = true
+				}
+			}
+		}
+		for changed := true; changed; {
+			changed = false
+			for i := 0; i < Gnomes; i++ {
+				if want[i] >= 0 && !blocked[i] && swapWith[i] >= 0 {
+					if j := swapWith[i]; want[j] < 0 || blocked[j] {
+						blocked[i] = true
+						changed = true
+					}
 				}
 			}
 		}
 	}
-	// Reversals resolve against the same snapshot and the starts that
-	// survived it: denied by another gnome's claim on the square behind, by
-	// a step actually starting into it this tick, or by another reversal
-	// into it (both denied, like two starts at one square). A denied
-	// reversal finishes the step instead; no list order wins.
-	for i := 0; i < Gnomes; i++ {
-		if revTo[i] < 0 || claimMask[revTo[i]]&^(1<<i) != 0 {
-			continue
-		}
-		denied := false
-		for j := 0; j < Gnomes; j++ {
-			if j != i && (revTo[j] == revTo[i] || want[j] == revTo[i] && !blocked[j]) {
-				denied = true
+	if anyRev {
+		// Reversals resolve against the same snapshot and the starts that
+		// survived it: denied by another gnome's claim on the square behind, by
+		// a step actually starting into it this tick, or by another reversal
+		// into it (both denied, like two starts at one square). A denied
+		// reversal finishes the step instead; no list order wins.
+		for i := 0; i < Gnomes; i++ {
+			if revTo[i] < 0 || claimMask[revTo[i]]&^(1<<i) != 0 {
+				continue
+			}
+			denied := false
+			for j := 0; j < Gnomes; j++ {
+				if j != i && (revTo[j] == revTo[i] || want[j] == revTo[i] && !blocked[j]) {
+					denied = true
+				}
+			}
+			if !denied {
+				gn := &g.gnomes[i]
+				gn.dir = opposite(gn.dir)
 			}
 		}
-		if !denied {
-			gn := &g.gnomes[i]
-			gn.dir = opposite(gn.dir)
-		}
 	}
-	for i := 0; i < Gnomes; i++ {
-		if want[i] < 0 || blocked[i] {
-			continue
+	if anyRaw {
+		for i := 0; i < Gnomes; i++ {
+			if want[i] < 0 || blocked[i] {
+				continue
+			}
+			gn := &g.gnomes[i]
+			if cut[i] {
+				// Reach the corner centre, then start the turn this same tick.
+				gn.px, gn.py = (rawFrom[i]%W)*Sub, (rawFrom[i]/W)*Sub
+				gn.turn = DirNone
+			}
+			gn.dir = rawDir[i]
 		}
-		gn := &g.gnomes[i]
-		if cut[i] {
-			// Reach the corner centre, then start the turn this same tick.
-			gn.px, gn.py = (rawFrom[i]%W)*Sub, (rawFrom[i]/W)*Sub
-			gn.turn = DirNone
-		}
-		gn.dir = rawDir[i]
 	}
 	for i := 0; i < Gnomes; i++ {
 		gn := &g.gnomes[i]
@@ -302,9 +380,27 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 		}
 		// Advance at the gnome's speed, capped at the next centre, so a
 		// speed change mid-step (dizzy starting or wearing off) can never
-		// step over the centre and strand the gnome between squares.
-		_, _, off := ends(gn.px, gn.py, gn.dir)
-		step := gn.speed()
+		// step over the centre and strand the gnome between squares. ends'
+		// off, speed and delta are written out: this runs for every moving
+		// gnome every tick.
+		rx, ry := gn.px%Sub, gn.py%Sub
+		off := 0
+		if rx != 0 || ry != 0 {
+			switch gn.dir {
+			case DirRight:
+				off = rx
+			case DirLeft:
+				off = Sub - rx
+			case DirDown:
+				off = ry
+			case DirUp:
+				off = Sub - ry
+			}
+		}
+		step := Speed
+		if gn.dizzy > 0 {
+			step = DizzySpeed
+		}
 		if off == 0 {
 			// On a centre starting a step (or cutting a corner): a whole
 			// square is ahead.
@@ -314,10 +410,17 @@ func (g *Game) phaseMove(inputs *[Gnomes]int) {
 		} else if step > Sub-off {
 			step = Sub - off
 		}
-		dx, dy := delta(gn.dir)
-		gn.px += dx * step
-		gn.py += dy * step
-		if atCentre(gn.px, gn.py) {
+		switch gn.dir {
+		case DirUp:
+			gn.py -= step
+		case DirRight:
+			gn.px += step
+		case DirDown:
+			gn.py += step
+		case DirLeft:
+			gn.px -= step
+		}
+		if gn.px%Sub == 0 && gn.py%Sub == 0 {
 			gn.dir = DirNone
 			gn.turn = DirNone // a turn not taken at the centre is dropped
 		}

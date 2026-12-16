@@ -1,6 +1,6 @@
 # Art bible
 
-Esaiae's direction (13 December): bright in the sense of best practice, not over-bright. Redknock should feel like a natural place, with theme changes. This page replaces the earlier "bright and rich" note in [3d-front-end.md](3d-front-end.md).
+Esaiae's direction (13 December): bright in the sense of best practice, not over-bright. Redknock should feel like a natural place, with theme changes. This page replaces the earlier "bright and rich" note in the first 3D study.
 
 ## Decision: natural 3D, not dark 2D
 
@@ -28,9 +28,12 @@ A believable underground world, lit the way real light behaves, where the board 
 
 ## Readability rules
 
-- One fixed three-quarter camera; the whole board is always in view.
+- Clarity first: every effect must help the player read the board, or it goes. Nothing is flat, and nothing is noise.
+- One fixed three-quarter camera; the whole board is in view. The one exception is a camera moment: a small push-in of at most 7% of the distance, about a second long, only on the biggest beats (a chain of four or more, the player knocked silly, the cave-in starting, the end). Shake on a knock stays small: a couple of pixels for an ordinary knock, under ten for the biggest. Neither ever turns the camera or loses the player's own gnome, and both are off with "Reduce flashes and shake" or the system's reduced-motion setting.
 - A flat play area; height and big props only outside the ring wall.
-- The player's gnome is marked by its lantern flame, the light pool from that lantern on the floor and charge spark in the player colour, and by its silhouette. Coats and headwear stay in the natural palette, so headwear is free to vary.
+- The player's gnome is marked by its lantern flame, the light pool from that lantern on the floor and charge spark in the player colour, a small still marker above its head, and by its silhouette. Coats and headwear stay in the natural palette, so headwear is free to vary.
+- Each crew has one mark, a ground ring in its own shape (round, square, triangle, broken); nothing is added on the gnome itself (no crest, no rim glow), and nothing ever covers a face.
+- Breakable rock and pillars part by shape and value: round, light, cracked boulders break; square, darker cut-stone pillars never do.
 - Tiles in a blast's reach glow softly, brighter as the fuse runs down.
 - Three item kinds at most, each with its own shape and colour.
 - Comfort toggles: screen shake, flashes, brightness; quality presets.
@@ -64,7 +67,7 @@ Times of day (for zones open to the sky) and seasons can be extra theme variants
 
 ## Characters
 
-- **Gnomes:** short and round, headwear chosen per gnome (the pointed cap is the guild's classic, worn by three of the starting nine; see [character-bible.md](character-bible.md)), headwear and beard that bob with motion, a big expressive face (eyes, brows, mouth) for smiles, giggles, surprise and fear. Squash and stretch on every step and stop.
+- **Gnomes:** each moves in their own way (a bouncy, a heavy, a quick or a swaggering gait, a fidget when standing, a hop, nod, flinch or jolt when something happens to them), so four on the board never read as one gnome copied. Short and round, headwear chosen per gnome (the pointed cap is the guild's classic, worn by three of the starting nine; see [character-bible.md](character-bible.md)), headwear and beard that bob with motion, a big expressive face (eyes, brows, mouth) for smiles, giggles, surprise and fear. Squash and stretch on every step and stop.
 - **Dustlings (wanderers):** a different body plan so they read as creatures at a glance, softer and dimmer than the player.
 - **Scale:** a gnome fills about 70% of a tile's width, so lanes stay visible around it.
 

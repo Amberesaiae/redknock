@@ -7,7 +7,9 @@
 | Trigger | `/vm.m_call` to `gno.land/r/NAMESPACE/redknock.SubmitRun(day, tape, claimed)` |
 | Entry | `gno/r/redknock/redknock.gno` (planned) |
 | Actor | a player's wallet address |
-| Lifecycles | [run](../lifecycles/run.md) R3 to R6; [day board](../lifecycles/day-board.md) D2, D5 |
+| Lifecycles | [run](../lifecycles/run.md) R3 to R6 (R3a to R3c for the two-part path); [day board](../lifecycles/day-board.md) D2, D5 |
+
+A run longer than `PartTicks` (1,200 ticks) is saved with `StartRun` and `FinishRun` instead: the same checks and the same recording, split across two transactions so each stays well below the block gas limit. See [04 §4.12](../04-realm.md#412-saving-a-long-run-in-two-parts).
 
 ```mermaid
 flowchart TD

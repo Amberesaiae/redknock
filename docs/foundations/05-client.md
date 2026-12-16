@@ -23,11 +23,13 @@ client/
     render/cast.js      the nine Knockers: colours, voice, mood filter
     render/gnomes.js    glTF gnomes, walk and faces, the lantern
     render/fx.js        sparks, dust, rings, theme weather
-    ui/screens.js       cards, HUD, banner, Knocker picker, leaderboard, touch pad
+    ui/screens.js       cards, HUD and crew strip, banner, kit note, Knocker picker, leaderboard, touch pad
+    ui/kitnote.js       the words of the kit note (what a pickup gave, or "Satchel full")
+    ui/savenote.js      the words of saving: one approval or two, failures, resume after reload
     ui/prefs.js         settings and each day's best on this device
     audio/audio.js      Web Audio; every sound made in code
     chain/settings.js   which chain (ships offline)
-    chain/gno.js        queries (qeval, qrender) and Adena submit
+    chain/gno.js        queries (qeval, qrender) and Adena saves (one or two parts)
   test/                 node:test suites; no dependencies
   vendor/three/         pinned build, LICENSE, VERSION and SHA256SUMS kept
   wasm/                 rules.wasm and wasm_exec.js (built by scripts, not committed)
@@ -105,6 +107,7 @@ flowchart TD
 ```
 
 - Fixed step of 50 ms (`TPS` 20), drawn at the screen's rate with interpolation between the last two snapshots. This is the standard fixed-timestep pattern: the rules never see a variable time step.
+- The player's own gnome is the exception (`render/motion.js`): interpolation draws one whole tick (50 ms, a tenth of a square) behind the rules, and a press shows nothing until the next tick runs, which reads as sluggish. When the next input is known (keys in a played run, the tape in a replay) the player's gnome is drawn from the newest snapshot forward along the step the rules will take with that input, at the rules' pace, and faces the way it is about to go on the very next frame. A wrong guess (a wall, a gnome in the way) is eased out over about 45 ms instead of snapped, and a start the rules just refused is not guessed again. Bots and the autopilot keep plain interpolation. Drawing only: the rules never read it.
 - The 250 ms cap stops a "spiral of death" after a tab was hidden: the game slows rather than racing to catch up. Pausing (tab hidden, menu open) stops ticking entirely; the tape is unaffected because it records ticks, not time.
 - A ghost replay runs the same loop with the stored tape as the input source.
 
@@ -114,7 +117,7 @@ flowchart TD
 flowchart LR
     KD["keydown / keyup, touch pad"] --> H["held directions per source,<br/>newest pressed first"]
     KD --> PB["place or direction pressed?<br/>(latched until the next tick)"]
-    H --> SYM["symbolForTick():<br/>dir = latched press, else newest held or 0<br/>place = latch; clear latches"]
+    H --> SYM["symbolForTick(step dir):<br/>dir = latched press, else carried tap,<br/>else newest held or 0<br/>place = latch; clear latches"]
     PB --> SYM
     SYM --> STEP["rules.step(sym)"]
     SYM --> TAPE["tape.push(sym)"]
@@ -123,6 +126,7 @@ flowchart LR
 - Keys: arrows or WASD to move, Space to place. Gamepad later.
 - A tap of Space or of a direction shorter than one tick (or shorter than a slow frame) is still seen, because the press is latched until the next tick reads it; a latched direction wins exactly one tick, then whatever is still held resumes. Held directions are tracked per physical source, so ArrowUp + W hold "up" together and releasing one leaves the other.
 - When two directions are held, the newest wins, which is how players expect corners to feel.
+- A tapped direction keeps its turn until the rules can act on it. A tap straight ahead mid-step is carried and sent again on the next square centre, so tapping keeps the gnome walking instead of stopping it a square later; a tapped turn is carried to its corner even while an older key is still held (otherwise the held key, straight ahead, cancels the buffered turn the next tick). A carry is spent once it has counted (sent on a centre, a reversal, the corner taken or dropped) and is replaced by any newer press. Only the symbols sent change; the rules decide what they do, and the tape records exactly what was sent, so replays and scores are untouched.
 
 ## 5.5 Talking to the chain
 
@@ -134,16 +138,53 @@ flowchart LR
 | Leaderboard | `vm/qeval` of `LeaderboardJSON(day)` | no |
 | A ghost's tape | `vm/qeval` of `RunInputs(day, rank)` | no |
 | Rules version check | `vm/qeval` of `Version()` | no |
-| Save a run | Adena `DoContract` with `/vm.m_call` to `SubmitRun` | one approval |
+| Where a long run is split | `vm/qeval_json` of `PartTicks()` (1200 if the read fails) | no |
+| A waiting part one | `vm/qeval` of `PendingJSON(addr)` | no |
+| Save a run of PartTicks ticks or fewer | Adena `DoContract` with `/vm.m_call` to `SubmitRun(day, tape, claimed)` | one approval |
+| Save a longer run | `StartRun(day, tape, claimed)`, then `FinishRun()` | two approvals |
 
 The RPC address and chain id are settings in one file, so testnet and mainnet differ by one line. Network failures show a plain message and a retry button; the tape is kept in memory (and in `localStorage` until saved) so a failed save never loses a run.
+
+### 5.5.1 Saving in two parts
+
+A full run costs about 2.96 billion gas to check in one transaction on a real node, right at the 3 billion block limit (realm spec [4.12](04-realm.md#412-saving-a-long-run-in-two-parts)). So a run longer than the realm's `PartTicks()` (1,200 ticks) is checked in two transactions and the player approves twice in Adena. The rules and the score do not change; a run of 1,200 ticks or fewer still uses `SubmitRun` with one approval.
+
+```mermaid
+stateDiagram-v2
+    [*] --> priced: press save (prepareSave reads PartTicks, PendingJSON, prices)
+    priced --> part1: "Approve part 1 of 2 in Adena"
+    part1 --> checked1: realm's PendingJSON matches the run
+    part1 --> priced: refused or closed (nothing saved; run kept)
+    part1 --> unconfirmed: wallet quiet and realm shows nothing ("Check again")
+    checked1 --> part2: "Part 1 checked. Approve part 2 of 2"
+    part2 --> saved: realm shows the run (board or run count)
+    part2 --> waiting: refused or closed ("Finish saving (part 2 of 2)")
+    waiting --> part2
+    part2 --> again: realm says no run to finish ("Start saving again")
+    again --> priced
+    saved --> [*]
+```
+
+- **Each part is priced on its own,** by simulation when a simulator is wired in, otherwise by `MEASURED_PART_GAS` plus 15%: measured on a real node at 1.53 to 1.64 billion for part one and 1.47 to 1.59 billion for part two, so the fallback asks for at most 1.89 billion, well under the limit. Part two cannot be simulated before part one is on chain, so the first note shows part two's estimate and part two is priced again once part one is checked. The note shows both fees before the first approval.
+- **Confirmation reads the realm.** Part one is confirmed when `PendingJSON(addr)` shows the run; the run is confirmed as before, from `LeaderboardJSON` or `PlayerJSON`. Wallet success alone confirms nothing.
+- **Matching rule.** The realm's waiting run belongs to the run on this device only with the same day, claimed score, ticks and tape (`PendingJSON` returns the tape), and only while its day can still be saved (today or yesterday). A waiting run that does not match is never finished: saving starts again from part one, and the note says that this replaces the waiting one.
+- **Resume.** Just before part one is sent, the device notes the account that sends it (and marks the note confirmed once the realm shows part one). After a reload, the title card's saved-runs note reads that account's `PendingJSON`, a free read with no wallet, and offers "Finish saving (part 2 of 2)" when it matches, "Start saving again" when part one was checked but no longer waits, or "Already saved" when part two landed after all. Pressing save always reads the realm again first, so nothing recorded is paid for twice.
+- **Words** live in `ui/savenote.js`: "Approve part 1 of 2 in Adena (about X)", "Part 1 checked. Approve part 2 of 2 in Adena: about Y", "Finish saving (part 2 of 2)", "Start saving again". `CancelRun()` is built but not sent: a new `StartRun` replaces the account's waiting run, and the realm clears expired ones.
 
 ## 5.6 Drawing
 
 - three.js `WebGLRenderer`, one directional key light and a hemisphere fill from the theme tokens ([06-design-tokens-and-art.md](06-design-tokens-and-art.md)), soft shadows from the key light only.
 - Squares that never change (walls, pillars, floor) are merged or instanced. Rocks and barrels are instanced meshes whose instances are hidden when cracked.
 - Gnomes are glTF files with one skin and face shape keys; the lantern colour is set per player. Each is two skinned meshes sharing one vertex-coloured material: the body, and the face (brows and mouth, whose shape keys the moods move). See 5.6.1.
+- Drawing stays cheap without looking cheaper (`render/perf.js`): instanced meshes that share a material all carry instance colours, and shadow casters of each kind share their own depth material, so three.js never re-picks a shader per draw; additive double-sided glows draw in one pass, not two; static parts outside the key light's shadow box cast no shadow; every shader, hidden ones included (the knocked-silly stars), is built and linked when a cave or a cast is built rather than mid-run; and on a device that cannot hold about 45 fps (median of 90 frames of play) the pixel ratio steps down 2 → 1.5 → 1.25 → 1, then the shadow map halves. Depth, light and shadows always stay.
 - What is drawn is decided only by the snapshot. Effects (sparks, dust, faces) are cosmetic and may use `Math.random`, because they never feed back into the rules.
+- **Clarity first, then weight** (play verdict, 16 Dec: "I want the game to have clarity to it"). Every effect has to help the player read the board or it goes. All of it is drawing; none of it is read by the rules.
+  - *Who is who* (`render/gnomes.js` `CREW`, `MARKS`): the gnome models are drawn as they were made, with no rim light, tint or crest on top, so each Knocker's face, colours and silhouette are their own. Each crew has one mark: a ground ring in its slot's shape (round and doubled for the player, square, triangle, broken), the same shapes as the crew strip in the HUD. The ring is depth tested, so the gnome standing in it is drawn over it and nothing ever crosses a face. Every gnome carries its lantern (a small glow, not a cloud); only the player's gnome stands in its lantern's light pool and has a small, still marker above its head, clear of the face.
+  - *Walking* (`render/feel.js`, `render/personality.js`): footfalls are counted from the ground a gnome covers on screen. Each Knocker has a gait of their own: bouncy (Bramble, Tumble: a high bob, a squash on each landing), heavy (Grum, Nell: long planted steps and a waddle), quick (Flint, Pip, Wren: short light steps, leaning in) or swagger (Ash, Hazel: easy strides, hips swinging). A gait changes the number of steps to a square (1.6 to 2.6) and how the body moves over them, never the pace: every gnome still covers a square in 10 ticks. Each footfall kicks a puff of dust and plays a footstep, as hard as the gait lands; a gnome leans into a walk on a spring and rocks back on a stop. All of it sits on top of the drawn position: the player's gnome is still drawn exactly where `render/motion.js` puts it, with no lag added (`test/feel.test.mjs` and `test/personality.test.mjs` check this tick by tick, for every gait).
+  - *Standing and reacting* (`render/personality.js`): a gnome standing still for a second fidgets now and then in its own way (hops on the spot, a slow look round and a shrug, a quick glance both ways, weight onto one hip), never in step with the others. Short body beats ride on top of the face's moods: a hop on a pickup, a nod on setting a charge, a duck and lean back when a knock goes off within 2.5 squares, a jolt when knocked silly (the dizzy state follows). `reactionsFor` picks them from the events alone.
+  - *Solid squares* (`render/board.js` `BLOCK`): breakable rock is a round, craggy boulder most of a square across, light in value with two dark crack seams over its crown; pillars, which never break, are square cut stone a step darker. Shape and value tell them apart before colour does. Barrels are fat with hoops; every solid square sits in a soft dark footprint, so the mine reads dense and grounded while the floor lanes stay visible.
+  - *Camera moments* (`render/camera.js`): small and short, and only on the beats that matter: a chain of four or more charges, the player's own gnome knocked silly, the cave-in starting and the run's end (which holds behind the results). A moment pushes in by at most 7% of the camera's distance and is over within about a second. A knock shakes the camera a little, more for bigger reach and nearer the player: about 2 px for an ordinary knock at 1280x800 and under 9 px at the most, for a big chain at the player's feet. The camera only moves closer along its own line of sight and never turns, so the controls feel the same; a push-in that would put the player's own gnome near the edge or under the HUD is halved until it does not. "Reduce flashes and shake" or the system's reduced-motion setting turns all of it off. Moments are decided from the events alone (`test/camera.test.mjs`).
+  - *Kit notes* (`ui/kitnote.js`): one line, the kit and its level ("Powder horn · Reach 3 of 6"), shown for under two seconds; only the run's first note adds a few words on what kit does.
 
 ### 5.6.1 Characters
 
@@ -171,8 +212,8 @@ stateDiagram-v2
 | out | `out` is set | none; the body tips over | sad |
 | dizzy | `dizzy > 0` | arms flail, head wobbles, grit stars | dizzy |
 | place | under 0.35 s since this gnome's place event | both arms reach down and back, spine bows | from danger |
-| walk | position changed since the last tick | legs and arms swing | from danger |
-| idle | otherwise | the head sways a little | from danger |
+| walk | position changed since the last tick | legs and arms swing as far as the gait says | from danger |
+| idle | otherwise | the head sways a little, and the gait's fidget now and then | from danger |
 
 "From danger" reads the danger map under the gnome: 25 ticks or less to a blast is scared, 50 or less is worried, otherwise calm. Event moods (a smirk on placing, a laugh when a rival is knocked) override the face for a moment, as before. There is no entity system: four gnomes do not need one.
 

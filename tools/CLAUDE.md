@@ -1,6 +1,6 @@
 # tools/
 
-Scripts that make concept art and assets. Nothing here ships in the game or runs on chain. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [../docs/build-plan.md](../docs/build-plan.md). Scorecard: [../docs/scorecard.md](../docs/scorecard.md).
+Scripts that make concept art and assets. Nothing here ships in the game or runs on chain. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [../docs/build-plan.md](../docs/build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

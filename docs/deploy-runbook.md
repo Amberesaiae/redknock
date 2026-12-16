@@ -1,74 +1,74 @@
 # Deploy runbook: testnet, smoke tests, mainnet
 
-Date: 15 December 2026. This runbook prepares everything around the
-owner's decisions and invents none of them: every value that only the
-deployer can know is a parameter in `<ANGLE_BRACKETS>`, to be filled at
-deploy time. Steps marked **(E)** need Esaiae's hands or yes — keys,
+Updated 16 December 2026, after the testnet deploy. Red Knock went live on
+the Gno.land **Onyx testnet** (chain `onyx-1`) on 16 December 2026 at about
+00:46 UTC by the steps below; the hashes, heights and gas are in the
+[deploy record](deploy-record-20261216.md). Mainnet (`gnoland-1`) is next
+and repeats the same steps with the same key.
+
+Steps marked **(E)** need the repository owner's hands or yes: keys,
 coins, publishing, hosting and submitting are never an agent's step.
+Every repo command here was checked against the repo as it stands; the
+`gnokey` commands are the shapes used on 16 December, and
+`gnokey <command> --help` on the deploy machine is the final word.
 
-Screening closes **16 December 2026, 01:00 UTC**; submissions close
-**18 December 2026, 01:00 UTC**, with mainnet deployed by then using
-**the same key** that deployed testnet.
+Submissions close **18 December 2026, 01:00 UTC**, with mainnet deployed
+by then using **the same key** that deployed testnet.
 
-## Parameters (fill once, use everywhere)
+## Parameters
 
-| Parameter | Meaning | Decided where |
-|---|---|---|
-| `<NAMESPACE>` | Registered user name or the deployer's `g1…` address; lowercase. Becomes `gno.land/r/<NAMESPACE>/redknock` | Decision [0007](foundations/decisions/0007-namespace-and-paths.md) **(E)** |
-| `<RPC>` | JSON-RPC address of a node on the target network | Network choice **(E)** |
-| `<CHAIN_ID>` | Chain id of the target network (testnet first, mainnet second) | Network choice **(E)** |
-| `<CLIENT_URL>` | Where the built client is hosted, e.g. `https://<host>/` | Hosting choice **(E)** |
-| `<KEY>` | Name of the deployer key in `gnokey` on Esaiae's computer. Never in this repo | **(E)** |
-| `<GNOWEB>` | Base URL of the realm explorer for the target network | Network choice **(E)** |
-| `<GAS_WANTED>`, `<GAS_FEE_UGNOT>` | Per-transaction gas, sized by simulation (step 4), never guessed here | Measured at deploy |
+| Parameter | Meaning | Testnet (used 16 Dec) | Mainnet |
+|---|---|---|---|
+| `<NAMESPACE>` | Registered user name or the deployer's `g1…` address, lowercase ([decision 0007](foundations/decisions/0007-namespace-and-paths.md)) | `g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz` (the deployer address) | The same address: same key, same namespace |
+| `<RPC>` | JSON-RPC address of a node | `https://rpc.onyx.testnets.gno.land:443` | **(E)** from the network's own docs |
+| `<CHAIN_ID>` | Chain id the transactions and the wallet use | `onyx-1` | `gnoland-1` |
+| `<GNOWEB>` | Base URL of the network's realm explorer | `https://onyx.testnets.gno.land` | **(E)** from the network's own docs |
+| `<CLIENT_URL>` | Where the built client is hosted | `https://amberesaiae.github.io/redknock/` | **(E)** a mainnet build, if hosted separately |
+| `<KEY>` | Name of the deployer key in `gnokey` on the owner's computer. Never in this repo | **(E)** | The same key |
+| `<GAS_WANTED>`, `<GAS_FEE_UGNOT>` | Per-transaction gas and fee, sized by simulation (step 3) | See step 3 | Simulate again |
 
-Paths that result, and are permanent once published:
+Paths that result, permanent once published:
 
 - `gno.land/p/<NAMESPACE>/redknock/engine/v0`
 - `gno.land/p/<NAMESPACE>/redknock/board/v0`
 - `gno.land/r/<NAMESPACE>/redknock`
 
-## 0. Before anything: check the tree
+## 0. Check the tree
 
 ```sh
 scripts/check.sh
 ```
 
-Must pass. If the `gno` toolchain is installed on the deploy machine,
-`check.sh` also runs the Gno tests; if it prints that Gno tests were
-skipped, install the toolchain and re-run — **(E)** the Gno tests and a
-local `gno test` of the realm are part of the deploy evidence, and the
-build environment that wrote this runbook could not run them.
+It must end with `all checks passed`. With the `gno` toolchain installed
+it also runs `gno test` on all three packages; if it prints that Gno tests
+were skipped, install the toolchain and run it again, because the Gno
+tests are part of the deploy evidence.
 
-**Confirm `gno = "0.9"` in every `gnomod.toml`** (`gno/p/redknock/engine/`,
-`gno/p/redknock/board/`, `gno/r/redknock/`). That pin was written without
-a local Gno toolchain to confirm it against, so it is **confirm-or-flag
-at deploy**: check it against the installed toolchain and the target
-network (`gno version`, and the network's own docs) **(E)**. If the
-network expects a different version, change the pin in the committed
-sources first — `scripts/sync-gno.sh` regenerates the two package
-`gnomod.toml` files, so its template and the realm's file change
-together — re-run `scripts/check.sh`, then continue. Do not hand-edit
-only the deploy copy, or the next sync silently reverts it.
+Every `gnomod.toml` pins `gno = "0.9"` (`gno/p/redknock/engine/`,
+`gno/p/redknock/board/`, `gno/r/redknock/`). That pin was accepted by
+gno and gnokey 1.8.0 for the testnet deploy. If a network ever wants a
+different one, change it in the committed sources (`scripts/sync-gno.sh`
+writes the two package files, so change its template and the realm's file
+together), run `scripts/check.sh` again, then continue. Never change only
+the deploy copy, or the next sync quietly reverts it.
 
-## 1. (E) Decisions and key
+## 1. (E) Decisions, key and coins
 
-1. **(E) Choose `<NAMESPACE>`** (decision 0007): a registered name if it
-   can be registered on both testnet and mainnet in time, otherwise the
-   deployer address. The realm is public, not private, so others can
-   build on the leaderboard.
-2. **(E) Choose hosting** for the client and note `<CLIENT_URL>`.
-3. **(E) Create or pick the deployer key** on Esaiae's computer
-   (`gnokey add <KEY>` for a new one). This same key must deploy
-   mainnet later; keep it safe and never commit it.
-4. **(E) Fund the key** from the testnet faucet, and register the user
-   name first if `<NAMESPACE>` is a name. Deploying locks a storage
-   deposit on top of gas, so fund for three packages plus smoke runs.
+1. **Namespace** (decision 0007): a registered name if it can be had on
+   both testnet and mainnet, otherwise the deployer address. Testnet used
+   the address, so mainnet uses it too. The realm is public, not private.
+2. **Hosting** for the client: GitHub Pages from the public repo.
+3. **Deployer key** on the owner's computer (`gnokey add <KEY>` for a new
+   one). Keep the mnemonic offline; never commit it.
+4. **Fund the key.** Testnet coins come from the faucet hub at
+   <https://faucet.gno.land>. Deploying locks a storage deposit on top of
+   gas, so fund for three packages plus smoke tests (the testnet deploy
+   spent under 9 GNOT of a 100 GNOT faucet grant).
 
 ## 2. Prepare the deploy copy
 
-The committed sources keep the `namespace` token and empty client
-settings. Write the real values into a copy outside the tree:
+The committed sources keep the placeholder namespace `namespace`. Write
+the real values into a copy outside the tree:
 
 ```sh
 scripts/prepare-deploy.sh /tmp/redknock-deploy \
@@ -76,100 +76,113 @@ scripts/prepare-deploy.sh /tmp/redknock-deploy \
   --client-url <CLIENT_URL> \
   --rpc <RPC> \
   --chain-id <CHAIN_ID> \
-  --network <network-name-shown-in-the-client>
+  --network <name-shown-in-the-client>
 ```
 
 The script refuses placeholder values, copies `gno/` and
 `client/src/chain/settings.js`, rewrites the package paths, the realm's
-`linkBase` and `clientURL`, and the client's owner-fill settings, then
-prints every file it changed and validates that the copied settings
-report online. Read that list: it should name only `gnomod.toml` files,
-`.gno` imports, `gno/r/redknock/render.gno` and the settings file. If
-anything else changed, stop and find out why.
+`linkBase` and `clientURL` and the client's chain settings, checks that no
+`namespace` token is left in any `.gno` or `.toml` file, and checks that
+the copied settings validate as online. It prints every file it changed.
+With the testnet values that list is 12 files: the three `gnomod.toml`
+files, the `.gno` files that name a package path (the realm's sources,
+its tests and filetests, and `board/render.gno`), and the settings file.
+If anything else shows up, stop and find out why.
 
-Then, in the deploy copy, run the Gno tests against the real paths
-**(E, needs the toolchain)**:
+Then run the Gno tests on the real paths **(needs the toolchain)**. A
+plain `gno test` in the copy tries to fetch imports from a live chain, so
+test in an offline workspace built from the examples that ship with gno,
+the same way `scripts/gno-test.sh` does for the committed tree:
 
 ```sh
-cd /tmp/redknock-deploy
-gno test ./gno/p/redknock/engine ./gno/p/redknock/board ./gno/r/redknock
+ws=$(mktemp -d)
+cp -r "$(gno env GNOROOT)/examples/." "$ws/"
+mkdir -p "$ws/redknock"
+cp -r /tmp/redknock-deploy/gno/p /tmp/redknock-deploy/gno/r "$ws/redknock/"
+for pkg in p/redknock/engine p/redknock/board r/redknock; do
+  (cd "$ws/redknock/$pkg" && gno test .) || echo "FAIL $pkg"
+done
 ```
 
-(Exact package arguments may differ by toolchain version; `gno test
---help` on the deploy machine is the authority.) A failure here is a
-stop, not a warning.
+A failure here is a stop, not a warning. (The realm's tests take about
+two minutes.)
 
 ## 3. (E) Publish, in order: engine, board, realm
 
-Order matters: the realm imports both packages, so they must exist
-first. For each package, simulate first to size the gas, then send.
-Flag spellings below are the documented `gnokey maketx addpkg` shape;
-confirm them against `gnokey maketx addpkg --help` on the deploy
-machine before the first send **(E)**, and record any difference in
-this runbook afterwards.
+The realm imports both packages, so they go first. For each package,
+simulate to size the gas, then send the same command with
+`-simulate only` removed.
 
 ```sh
-# 1. engine package
+# engine package
 gnokey maketx addpkg \
   -pkgpath "gno.land/p/<NAMESPACE>/redknock/engine/v0" \
   -pkgdir /tmp/redknock-deploy/gno/p/redknock/engine \
   -gas-fee <GAS_FEE_UGNOT>ugnot -gas-wanted <GAS_WANTED> \
-  -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
-# re-run without "-simulate only" to send, with the simulated gas
+  -broadcast -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
 
-# 2. board package
+# board package
 gnokey maketx addpkg \
   -pkgpath "gno.land/p/<NAMESPACE>/redknock/board/v0" \
   -pkgdir /tmp/redknock-deploy/gno/p/redknock/board \
   -gas-fee <GAS_FEE_UGNOT>ugnot -gas-wanted <GAS_WANTED> \
-  -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
-# re-run without "-simulate only" to send
+  -broadcast -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
 
-# 3. realm
+# realm
 gnokey maketx addpkg \
   -pkgpath "gno.land/r/<NAMESPACE>/redknock" \
   -pkgdir /tmp/redknock-deploy/gno/r/redknock \
   -gas-fee <GAS_FEE_UGNOT>ugnot -gas-wanted <GAS_WANTED> \
-  -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
-# re-run without "-simulate only" to send
+  -broadcast -chainid <CHAIN_ID> -remote <RPC> -simulate only <KEY>
 ```
 
-Wait for each transaction to be included before sending the next.
-Record, for each of the three: transaction hash, gas used, fee paid and
-storage deposit locked. These are the first real numbers; nothing in
-the README or the client may claim a gas figure before this step.
+Gas used on testnet, as a guide (simulate again, never copy these):
+engine 122,097,486, board 24,601,323, realm 31,164,645.
 
-If an `addpkg` fails part-way (for example the realm after the packages
-landed), do not re-send the packages that succeeded — a published path
-cannot be republished. Fix the cause and send only what is missing. If
-the code itself must change, that is a new versioned path (rollback,
-below), not an edit to a published one.
+Wait for each transaction to be included before sending the next, and
+record its hash, height, gas used, fee and storage deposit in a deploy
+record like [deploy-record-20261216.md](deploy-record-20261216.md).
 
-## 4. Smoke tests (all three, in order)
+If a send comes back with "tx already in cache" after a retry, the first
+send may well have landed (that happened to the engine on testnet).
+Check the account's sequence and balance, or simulate the next package
+that imports it, before sending again. A path can never be published
+twice, so never re-send a package that landed. If the code itself must
+change, that is a new versioned path (see Rollback).
 
-1. **Leaderboard renders.** Open `<GNOWEB>/r/<NAMESPACE>/redknock` —
-   today's board, the how-it-works page (`.../redknock:how` or the
-   path the explorer uses for `Render("how")`), and the client link
-   pointing at `<CLIENT_URL>`. An empty board before any save is
-   correct.
-2. **Save a real run.** Build the client with the deploy copy's
-   settings (step 5), play a daily run, and save it with one Adena
-   approval **(E: Esaiae's wallet)**. Then read it back: the realm page
-   shows the score on today's leaderboard, and the run page shows the
-   stored tape. Record the transaction's **measured gas used** — this
-   is the number that fills the README's `[fill after deploy: measured
-   gas]` and checks the client's estimate.
-3. **Forged run refused.** Submit the same tape with the claimed score
-   changed by one (through the client's test path or a `gnokey maketx
-   call` to `SubmitRun` with the altered claim **(E)**). The realm must
-   refuse it and store nothing: the leaderboard is unchanged afterwards.
-   This refusal is the demo's centrepiece; capture it for the video.
+## 4. Smoke tests
 
-Only when all three pass is the deployment "working" for the
-submission. A realm that renders but has never accepted and refused a
-run is not yet proven.
+1. **The page renders.** Open `<GNOWEB>/r/<NAMESPACE>/redknock`: it shows
+   today's board (empty before the first save, with a Play link to
+   `<CLIENT_URL>`). Also open `<GNOWEB>/r/<NAMESPACE>/redknock:how`. On the
+   realm deployed 16 December, `:home` shows the board under a "That page
+   was not found" line; the code now treats `home` as today, and that fix
+   goes live with the next deploy. Link the bare realm URL.
+   From a terminal: `gnokey query vm/qrender -data "gno.land/r/<NAMESPACE>/redknock:" -remote <RPC>`.
+2. **Reads answer.** `vm/qeval` of `DayInfoJSON()`, `Version()` and
+   `LeaderboardJSON(<day>)`, in the shape gno.land documents:
+   `gnokey query vm/qeval -data "gno.land/r/<NAMESPACE>/redknock.DayInfoJSON()" -remote <RPC>`.
+   `DayInfoJSON()` must give the same seed as
+   `go run ./cmd/rk seed -day <day>` (on testnet, day 20803 gave
+   2574438293 both ways).
+3. **Forged runs are refused.** Evaluate `SubmitRun` read-only with a bad
+   tape and with a claim that doesn't match its replay. Each must panic
+   with a `redknock:` message and store nothing; the leaderboard is
+   unchanged afterwards. On testnet, a tape of `forged` was refused with
+   code 2 and an empty tape with code 1.
+4. **A real run is saved (E: the owner's wallet).** Play a run in the
+   hosted client and save it with one Adena approval, then read it back on
+   the realm page and with `RunInputs(<day>, <rank>)`. Record the measured
+   gas. **Not yet done:** a full two-minute run's replay costs 3.3 to 4.1
+   billion gas against a 3 billion block limit, so only a short run (one
+   that ends early, for example when your lantern goes out) can be saved
+   today ([testing 7.7](foundations/07-testing.md#77-what-only-gno-can-confirm)).
+   Saying "a real run was saved" waits for this step.
 
 ## 5. Point the client at the realm and host it
+
+The committed `client/src/chain/settings.js` already points at the Onyx
+deployment. For a different network, copy the deploy copy's settings in:
 
 ```sh
 cp /tmp/redknock-deploy/client/src/chain/settings.js client/src/chain/settings.js
@@ -177,48 +190,38 @@ scripts/build-dist.sh
 ```
 
 `build-dist.sh` packs `dist/`; host that folder at `<CLIENT_URL>`
-**(E: hosting is Esaiae's call)**. Play one round from the hosted URL
-and save a run from it before calling it live. Note: copying the filled
-settings back into the tree is a commit Esaiae approves **(E)** — the
-shipped client is offline until then, by design.
+**(E)**. Play a round from the hosted URL before calling it live.
+Committing changed settings is a step the owner approves **(E)**.
 
-## 6. Fill the placeholders, publish, submit
+## 6. Update the links, publish, submit
 
-1. Fill every `[fill after deploy]` slot in `README.md` from real
-   values only: client link, testnet realm path and link, measured
-   gas, screenshot or GIF. Leave the mainnet and video slots until
-   they exist.
-2. **(E) Public repo:** `scripts/public-copy.sh <new-directory>`,
-   review its report (excluded files absent, no links to them, names
-   of other games reviewed), then publish that copy as a fresh-history
-   repo. Never flip the private repo public: its history holds files
-   that must stay private.
-3. **(E) Submit a first DoraHacks version before 16 Dec 01:00 UTC**
-   with the testnet deployment link, public repo link, short
-   description and demo video; update it before 18 Dec 01:00 UTC. The
-   newest submission is the one judged.
+1. Update the links in `README.md` and the deploy record from real values
+   only: realm path and page, client link, and anything measured.
+2. **(E) Public repo:** `scripts/public-copy.sh <new-directory>`, read its
+   report (excluded files absent, no links to them, names of other games
+   reviewed), then publish that copy as a fresh-history repo. Never make
+   the private repo public: its history holds files that must stay
+   private.
+3. **(E) DoraHacks:** update the build before 18 December 2026, 01:00 UTC.
+   The newest version of the build is the one judged.
 
 ## 7. Mainnet: same key, same steps
 
-Repeat steps 0–6 against mainnet parameters (`<RPC>`, `<CHAIN_ID>` and
-`<GNOWEB>` for mainnet, the same `<NAMESPACE>` if it is registered
-there, **the same `<KEY>`** that deployed testnet — the rules require
-it). Fund the key with the organisers' GNOT if screening paid it, or
-bought GNOT otherwise **(E)**. Prepare a fresh deploy copy with the
-mainnet parameters; do not reuse the testnet copy, because the client
-settings inside it point at testnet. Smoke-test again on mainnet (save,
-refusal, leaderboard), then add the mainnet deployment link to the top
-of the build's Details and fill the README's mainnet slot **(E:
-submit/update is Esaiae's step)**.
+Repeat steps 0 to 6 with the mainnet column of the parameters table and
+**the same `<KEY>`**, as the rules require. Prepare a fresh deploy copy
+with the mainnet values; never reuse the testnet copy, because its client
+settings point at testnet. Fund the key with the organisers' GNOT if the
+build was screened, or bought GNOT otherwise **(E)**. Smoke-test again on
+mainnet, then add the mainnet link at the top of the build's details and
+to the README **(E)**.
 
 ## Rollback
 
-A published package cannot be changed or removed. Rollback is a **new
+A published package can't be changed or removed. Rollback is a **new
 versioned path**: fix the code, bump the package versions
-(`.../engine/v1`, `.../board/v1`) and publish a new realm path that
-imports them, then point the client settings and the README links at
-the new realm. The old realm keeps its history and its leaderboard;
-say plainly in the submission which path is the final version, because
-judges review the mainnet deployment as final. The client is static:
-its rollback is re-hosting the previous `dist/` build. This is why the
-testnet deploy is a rehearsal: paths are chosen once, on purpose.
+(`.../engine/v1`, `.../board/v1`), publish a new realm path that imports
+them, and point the client settings and the README at the new realm. The
+old realm keeps its history and its leaderboard; say plainly in the
+submission which path is final, because judges review the mainnet
+deployment. The client is static, so its rollback is re-hosting the
+previous `dist/` build.

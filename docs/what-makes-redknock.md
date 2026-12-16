@@ -1,6 +1,6 @@
 # What makes Redknock
 
-The canon comes first. An idea stays only if it grows out of the canon; anything bolted on is cut. Checked against [scorecard.md](scorecard.md).
+The canon comes first. An idea stays only if it grows out of the canon; anything bolted on is cut. Checked against `docs/scorecard.md` (kept in the private repo).
 
 ## The canon
 

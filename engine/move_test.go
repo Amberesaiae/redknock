@@ -193,6 +193,7 @@ func TestPhase3CornerTurnBlockedDropsAtCentre(t *testing.T) {
 	g.park()
 	g.put(0, sq(2, 3))
 	g.cells[sq(3, 4)] = CellRock // the turn square is solid
+	g.countBreakNear()
 	g.phaseMove(only(0, sym(DirRight, false)))
 	g.phaseMove(only(0, sym(DirDown, false)))
 	for k := 0; k < ticksPerSquare-2; k++ {
@@ -203,6 +204,7 @@ func TestPhase3CornerTurnBlockedDropsAtCentre(t *testing.T) {
 	}
 	// The dropped buffer must not fire later when the square opens.
 	g.cells[sq(3, 4)] = CellFloor
+	g.countBreakNear()
 	g.phaseMove(only(0, 0))
 	if g.gnomes[0].py != 3*Sub {
 		t.Fatalf("stale buffered turn fired: %+v", g.gnomes[0])

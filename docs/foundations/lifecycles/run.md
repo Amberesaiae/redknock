@@ -32,7 +32,8 @@ stateDiagram-v2
 | Seeded | `engine.New(seed)` built; no ticks yet | [02 §2.3](../02-rules-spec.md#23-the-mine) | UNVERIFIED |
 | Playing | `Done()` false; one symbol per tick on the tape | [05 §5.3](../05-client.md#53-the-loop) | UNVERIFIED |
 | Ended | `Done()` true; score, ticks, hash final; tape complete | [02 phase 10](../02-rules-spec.md#phase-10-score-and-end) | UNVERIFIED |
-| Submitted | a signed `SubmitRun` is in a block | [04 §4.8](../04-realm.md#48-wallet-and-session-keys) | UNVERIFIED |
+| Waiting | a signed `StartRun` checked the first PartTicks ticks; the realm keeps the state until `FinishRun`, `CancelRun`, a newer `StartRun` or the day closing | [04 §4.12](../04-realm.md#412-saving-a-long-run-in-two-parts) | UNVERIFIED |
+| Submitted | a signed `SubmitRun` or `FinishRun` is in a block | [04 §4.8](../04-realm.md#48-wallet-and-session-keys) | UNVERIFIED |
 | Refused | the transaction panicked; nothing stored | [04 §4.10](../04-realm.md#410-what-the-realm-refuses) | UNVERIFIED |
 | Verified | replay matched; not in the day's top `TopN`; player's run count updated | [workflows/submit-run.md](../workflows/submit-run.md) | UNVERIFIED |
 | Recorded | an entry in the day's board, with its tape | [04 §4.3](../04-realm.md#43-state-and-storage) | UNVERIFIED |
@@ -44,7 +45,10 @@ stateDiagram-v2
 |---|---|---|---|---|---|---|
 | R1 | Seeded | Playing | user-action | first frame of the loop | none | [client tick](../workflows/client-tick.md) |
 | R2 | Playing | Ended | time / rules | end checks in phase 10 | as spec | client tick |
-| R3 | Ended | Submitted | user-action | Save + wallet approval | client `Version()` equals realm's | [submit-run](../workflows/submit-run.md) |
+| R3a | Ended | Waiting | user-action | Save + first wallet approval (`StartRun`), run longer than PartTicks | client `Version()` equals realm's | [04 §4.12](../04-realm.md#412-saving-a-long-run-in-two-parts) |
+| R3b | Waiting | Submitted | user-action | second wallet approval (`FinishRun`) | the waiting run's day is still open | 04 §4.12 |
+| R3c | Waiting | (gone) | user-action / transaction | `CancelRun`, a newer `StartRun`, or the day closing (`expireWaiting`) | none | 04 §4.12 |
+| R3 | Ended | Submitted | user-action | Save + wallet approval (`SubmitRun`, run of PartTicks or fewer) | client `Version()` equals realm's | [submit-run](../workflows/submit-run.md) |
 | R4 | Submitted | Refused | transaction | `SubmitRun` panics | any refusal in 04 §4.10 | submit-run |
 | R5 | Submitted | Recorded / Verified | transaction | `SubmitRun` returns | replay score = claimed | submit-run |
 | R6 | Recorded | Evicted | transaction | any later `SubmitRun` that replays and matches | day < today − `KeepDays` + 1 | submit-run step 5 |

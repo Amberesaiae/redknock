@@ -156,19 +156,25 @@ type Game struct {
 	rngBoard   uint32
 	rngBots    uint32
 	botIntent  [Gnomes]uint8
-	burning    int // squares with flame > 0; kept so quiet ticks skip a board scan
-	armed      int // live charges; kept so scans of the charge slots stop early
+	burning    int              // squares with flame > 0; kept so quiet ticks skip a board scan
+	burnAt     [Squares]uint8   // the burning squares, burning of them, in no order; flame scans visit only these
+	armed      int              // live charges; kept so scans of the charge slots stop early
+	frontsHi   int              // no front at or past this slot is live; kept so front scans stop early
+	cave       [CaveSquares]int // caveOrder, built once in New: in Gno the spiral costs more gas than a tick
+	breakNear  [Squares]uint8   // how many of a square's four neighbours are rock, ore or a barrel; kept so bots read it at once
 }
 
 // New builds the mine for a seed. Rules spec 2.3.
 func New(seed uint32) *Game {
 	g := &Game{}
+	g.cave = caveOrder()
 	g.rngBoard = seedState(Split(seed, 1))
 	g.rngBots = seedState(Split(seed, 2))
 	for i := 0; i < Squares; i++ {
 		g.flameOwner[i] = -1
 	}
 	g.buildBoard()
+	g.countBreakNear()
 	sp := spawns()
 	for i := 0; i < Gnomes; i++ {
 		g.gnomes[i] = Gnome{

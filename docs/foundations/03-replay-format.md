@@ -54,6 +54,8 @@ Every refusal has a typed error with a stable code, so the client can show the p
 | 3 | `ErrTapeCount` | A count of 0 or 1, a leading zero, a repeated symbol, or a total beyond `RunTicks` |
 | 4 | `ErrTapeTooLong` | The run ended before the tape did |
 | 5 | `ErrTapeTooShort` | The tape ended before the run did |
+| 6 | `ErrTapeChanged` | A split check (3.4) was handed a tape other than the one it began with |
+| 7 | `ErrStateDamaged` | A split check's kept state does not load back exactly |
 
 ## 3.4 Verification on chain
 
@@ -77,6 +79,10 @@ sequenceDiagram
         R-->>P: return rank (0 = not in the top list)
     end
 ```
+
+### Split checks
+
+A run longer than 1,200 ticks is checked in two transactions (realm spec [4.12](04-realm.md#412-saving-a-long-run-in-two-parts)). The engine's `Check` does this with the same code path as `Replay`: `StartCheck(seed, tape)` decodes the whole tape (so codes 1 to 3 come first), `Advance(tape, upTo)` steps to a tick and keeps the game as compact text (every field written as a zigzag varint, about 2 KB), and `Finish(tape)` steps the rest and applies the end checks (codes 4 and 5). Each call gets the tape again and refuses a different one (code 6); the kept text carries its own hash (code 7). `Replay` and a split check give the same `Result` for every golden at every split point tested.
 
 The comparison with `claimed` exists for the player's sake, not the realm's: the realm already knows the true score. It catches a client that is out of step with the chain's rules (a stale build) and it is the visible "forged run refused" moment in the demo. The stored score is always the replayed one.
 

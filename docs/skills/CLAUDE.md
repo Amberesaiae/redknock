@@ -1,6 +1,6 @@
 # docs/skills/
 
-How-to guides for building Redknock: fixed tick, deterministic rules, smooth movement, feel, the 3D look, WebAssembly parity, and chain reads and saves. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: [../scorecard.md](../scorecard.md).
+How-to guides for building Redknock: fixed tick, deterministic rules, smooth movement, feel, the 3D look, WebAssembly parity, and chain reads and saves. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

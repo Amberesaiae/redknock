@@ -11,10 +11,13 @@ import { gnome as readGnome } from "../sim/snapshot.js";
 import { boardToWorld } from "./scene.js";
 import { glowTexture } from "./shapes.js";
 import { MOODS, moodFor } from "./cast.js";
-import { pickState, moodOf, boneTurns, PLACE_SECONDS, WALK, DIZZY, OUT } from "./character.js";
+import { pickState, moodOf, boneTurns, PLACE_SECONDS, IDLE, WALK, DIZZY, OUT } from "./character.js";
+import { Stride, Lean } from "./feel.js";
+import { gaitFor, gaitName, fidget, Reaction, reactionsFor } from "./personality.js";
 
 const FACE_KEYS = ["angry", "worried", "raised", "low", "smile", "laugh", "frown", "grimace", "oh", "smirk"];
 const YAW = [0, Math.PI, Math.PI / 2, 0, -Math.PI / 2]; // none, up, right, down, left (model faces +z)
+const TURN_RATE = 30; // facing eases at this rate a second: a quarter turn is 90% done in under 80 ms
 
 const models = new Map(); // id -> Promise<THREE.Object3D|null>
 
@@ -113,6 +116,107 @@ function standIn(who) {
   return g;
 }
 
+// Crew marks: one shape per crew slot (player first), drawn once, as the
+// ground ring. Shape is the cue, so the four read apart without colour, and
+// it sits at the feet, so nothing of it ever covers a face or changes a
+// silhouette (clarity verdict, 16 Dec: one clear cue each, not three).
+export const CREW = Object.freeze([
+  // shade: lightness step on the lantern colour, so slots also differ in
+  // lightness (blue darker, lilac lighter) and not in hue alone.
+  { ring: "round", tube: 0.058, shade: 1.0 },
+  { ring: "square", tube: 0.05, shade: 0.78 },
+  { ring: "triangle", tube: 0.05, shade: 0.82 },
+  { ring: "broken", tube: 0.05, shade: 1.25 },
+]);
+/** What marks a gnome on the board, beyond its own model and lantern: the
+ * ground ring for every crew; the lantern's light pool and a small still
+ * marker over the head for the player alone. Tests read this. */
+export const MARKS = Object.freeze({ ring: true, crest: false, rim: false, poolRivals: false, arrowRadius: 0.11, arrowHeight: 0.22, arrowAbove: 0.3 });
+
+// A lit, glossy material in the crew colour: the lights give it a shaded
+// side and a highlight, the emissive part keeps it readable in dark caves.
+function crewMaterial(colour, glow, extra = {}) {
+  // Not tone-mapped: the cave grade would wash the pastel lantern colours
+  // to cream. A darker lit base plus a little glow keeps the hue and still
+  // shows a lit side, a shadow side and a highlight.
+  return new THREE.MeshStandardMaterial({
+    color: colour.clone().multiplyScalar(0.5),
+    emissive: colour,
+    emissiveIntensity: glow + 0.25,
+    toneMapped: false,
+    roughness: 0.5,
+    metalness: 0.1,
+    ...extra,
+  });
+}
+
+/** Torus pieces (in the XY plane) tracing the crew's ring shape. */
+function ringGeometries(shape, tube) {
+  if (shape === "square") return [new THREE.TorusGeometry(0.47, tube, 8, 4).rotateZ(Math.PI / 4)];
+  if (shape === "triangle") return [new THREE.TorusGeometry(0.55, tube, 8, 3).rotateZ(Math.PI / 2)];
+  if (shape === "broken") {
+    const parts = [];
+    for (let k = 0; k < 6; k++) parts.push(new THREE.TorusGeometry(0.42, tube, 8, 6, 0.62).rotateZ((k * Math.PI) / 3));
+    return parts;
+  }
+  return [new THREE.TorusGeometry(0.42, tube, 10, 40)];
+}
+
+/**
+ * The ground ring: a dark outline under a shaded tube in the crew colour.
+ * It is depth tested, so the gnome standing in it is drawn over it and
+ * nothing of the ring ever crosses a body or a face; a gnome behind a
+ * pillar or the front wall still shows the back of its ring and its
+ * lantern glow (which ignores depth). ring.userData.mats lists the
+ * materials whose opacity pose() fades (each with its own base opacity).
+ */
+function crewRing(crew, colour, isPlayer) {
+  const g = new THREE.Group();
+  const mats = [];
+  const under = new THREE.MeshBasicMaterial({ color: 0x0b0806, transparent: true, opacity: 0.5, depthWrite: false });
+  under.userData.base = 0.5;
+  const top = crewMaterial(colour, isPlayer ? 0.32 : 0.22, { transparent: true, opacity: 1, depthWrite: false });
+  top.userData.base = 1;
+  mats.push(under, top);
+  for (const geo of ringGeometries(crew.ring, crew.tube)) {
+    geo.rotateX(-Math.PI / 2);
+    const shadow = new THREE.Mesh(geo.clone().scale(1.04, 1, 1.04), under);
+    shadow.position.y = -0.012;
+    shadow.scale.y = 0.3;
+    shadow.renderOrder = 4;
+    const tubeMesh = new THREE.Mesh(geo, top);
+    tubeMesh.renderOrder = 5;
+    g.add(shadow, tubeMesh);
+  }
+  if (isPlayer) {
+    // A second, inner hairline ring: the player's mark is the only double one.
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.018, 8, 36).rotateX(-Math.PI / 2), top);
+    inner.renderOrder = 5;
+    g.add(inner);
+  }
+  g.userData.mats = mats;
+  return g;
+}
+
+/** The player's marker: a small faceted point held still over the head,
+ * outlined, well clear of the face (it sits above the hat, and the camera
+ * looks down on it). */
+function playerArrow(colour) {
+  const g = new THREE.Group();
+  const bob = new THREE.Group();
+  const geo = new THREE.ConeGeometry(MARKS.arrowRadius, MARKS.arrowHeight, 4).rotateX(Math.PI);
+  const point = new THREE.Mesh(geo, crewMaterial(colour, 0.3, { depthTest: false, depthWrite: false, transparent: true }));
+  point.renderOrder = 7;
+  const outline = new THREE.Mesh(
+    geo.clone().scale(1.22, 1.18, 1.22),
+    new THREE.MeshBasicMaterial({ color: 0x0b0806, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, opacity: 0.8 }),
+  );
+  outline.renderOrder = 6;
+  bob.add(outline, point);
+  g.add(bob);
+  return g;
+}
+
 class GnomeView {
   constructor(who, index, lanternColour, isPlayer, glow) {
     this.who = who;
@@ -126,8 +230,26 @@ class GnomeView {
     this.disposed = false;
     this.body.add(this.model);
     this.yaw = 0;
+    this.faceDir = 0; // the way the gnome is turning to face (1..4)
     this.phase = 0;
     this.squash = 0;
+    // Weight in the walk (render/feel.js): footfalls from ground covered, a
+    // lean that springs, a squash on each landing step.
+    // Each Knocker's own way of moving (render/personality.js).
+    this.gait = gaitFor(who);
+    this.gaitName = gaitName(who);
+    this.stride = new Stride(this.gait.steps);
+    this.lean = new Lean();
+    this.reaction = new Reaction();
+    this.fid = {}; // fidget pose, refilled each frame
+    this.standFor = 0; // seconds standing still (fidgets)
+    this.walkAmt = 0; // 0 standing to 1 striding, eased
+    this.stepSquash = 0;
+    this.stillFor = 0; // seconds since the gnome last covered ground
+    this.walking = false;
+    this.lastX = NaN;
+    this.lastY = NaN;
+    this.owner = null; // the Gnomes that holds this view (for onStep)
     this.outT = 0;
     this.mood = "calm";
     this.state = "idle"; // look state, picked each frame (character.js)
@@ -148,7 +270,7 @@ class GnomeView {
     // top row stands behind a pillar and one in the bottom row behind the
     // front wall, and its lantern colour must still mark where it is.
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lanternColour, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
-    halo.scale.setScalar(isPlayer ? 0.68 : 0.52);
+    halo.scale.setScalar(isPlayer ? 0.36 : 0.26); // a glow on the lamp, not a cloud over the face
     halo.renderOrder = 3;
     this.lanternHalo = halo;
     lantern.add(cage, cap, flame, halo);
@@ -157,28 +279,37 @@ class GnomeView {
     this.lanternFlame = flame;
     this.body.add(lantern);
 
-    // The lantern's light pooled on the floor around each gnome, in the
-    // lantern colour: brighter and wider for the player. It reads as light
-    // from the lamp they carry, not as a marker painted on the floor.
-    const pool = isPlayer ? 1.35 : 1.0;
-    const ring = new THREE.Mesh(
-      new THREE.PlaneGeometry(pool, pool).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: glow, color: lanternColour, transparent: true, opacity: isPlayer ? 0.9 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-    );
-    ring.position.set(0.1, 0.012, 0.04);
-    ring.renderOrder = 2;
-    this.root.add(ring);
-    // Address-all identification ring over the pool: depth-tested off so a
-    // gnome behind the front wall / a pillar still reads (play verdict:
-    // pool alone was too faint). Player ring is wider and brighter.
-    const idRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.34, isPlayer ? 0.47 : 0.43, 32).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: lanternColour, transparent: true, opacity: isPlayer ? 0.95 : 0.75, depthWrite: false, depthTest: false, toneMapped: false }),
-    );
-    idRing.position.y = 0.02;
-    idRing.renderOrder = 5;
-    this.ring = idRing;
-    this.root.add(idRing);
+    // The lantern's light pooled on the floor: the player's alone, so the
+    // player's gnome is the one standing in light (art bible). Rivals carry
+    // their lantern but no pool, so the floor stays clear to read.
+    if (isPlayer || MARKS.poolRivals) {
+      const ring = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 1.2).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: glow, color: lanternColour, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+      );
+      ring.position.set(0.1, 0.012, 0.04);
+      ring.renderOrder = 2;
+      this.root.add(ring);
+    }
+    // The crew mark (play verdict: the four gnomes looked alike at play
+    // size; clarity verdict: the ring, crest, rim glow and arrow together
+    // were noise and hid who each gnome is). One cue per crew: a ground ring
+    // in the slot's shape, round (player, doubled), square, triangle, broken.
+    // Shape and lightness carry the difference, the lantern hue only helps
+    // (colour-blind players). The models themselves are left as they are.
+    const crew = CREW[index] ?? CREW[0];
+    this.crew = crew;
+    const crewColour = new THREE.Color(lanternColour).multiplyScalar(crew.shade);
+    this.crewColour = crewColour;
+    this.ring = crewRing(crew, crewColour, isPlayer);
+    this.ring.position.y = 0.03;
+    this.root.add(this.ring);
+    this.arrow = null;
+    if (isPlayer) {
+      this.arrow = playerArrow(crewColour);
+      this.arrow.position.y = 1.25;
+      this.root.add(this.arrow);
+    }
 
     // Knocked silly: big grit stars circling the head over a tilted halo
     // ring, readable at portrait size (art bible: cap askew, eyes swirling,
@@ -187,18 +318,19 @@ class GnomeView {
     this.stars = new THREE.Group();
     const starM = new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false });
     for (let k = 0; k < 5; k++) {
-      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.088, 0), starM);
+      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), starM);
       s.scale.y = 1.7;
-      s.position.set(Math.cos((k / 5) * Math.PI * 2) * 0.34, 0, Math.sin((k / 5) * Math.PI * 2) * 0.34);
+      s.position.set(Math.cos((k / 5) * Math.PI * 2) * 0.3, 0, Math.sin((k / 5) * Math.PI * 2) * 0.3);
       this.stars.add(s);
     }
     const haloRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.34, 0.026, 8, 36).rotateX(Math.PI / 2),
+      new THREE.TorusGeometry(0.3, 0.022, 8, 36).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.85, toneMapped: false }),
     );
     haloRing.rotation.z = 0.18;
     this.stars.add(haloRing);
-    this.stars.position.y = 1.02;
+    this.starsY = 1.1; // above the brow, set from the model in useModel
+    this.stars.position.y = this.starsY;
     this.stars.visible = false;
     this.root.add(this.stars);
   }
@@ -228,6 +360,9 @@ class GnomeView {
       const b = bone(n);
       if (b) this.bones[n] = { b, rest: b.quaternion.clone() };
     }
+    if (this.arrow) this.arrow.position.y = size.y * k + MARKS.arrowAbove;
+    // Grit stars ring the hat, above the brow, so the swirling eyes show.
+    this.starsY = size.y * k + 0.1;
     this.body.remove(this.model);
     disposeOwned(this.model); // the stand-in's GPU parts go with it (S3-23)
     this.model = m;
@@ -261,6 +396,12 @@ class GnomeView {
     this.bones = null;
   }
 
+  /** A foot came down: squash, and tell whoever listens (dust, sound). */
+  footfall(weight, boots) {
+    this.stepSquash = Math.max(this.stepSquash, weight);
+    this.owner?.onStep?.(this.i, this.root.position, weight, boots);
+  }
+
   setMood(mood, now, seconds) {
     this.mood = moodFor(this.who, mood);
     this.moodUntil = now + seconds;
@@ -268,32 +409,76 @@ class GnomeView {
 
   /** Per-frame pose. g = gnome now, a = gnome one tick before. The look
    * state is picked first (character.js); everything below only reads it. */
-  pose(a, g, alpha, L, dt, now, danger) {
-    const state = pickState(a, g, now, this.placedAt);
+  pose(a, g, alpha, L, dt, now, danger, lead) {
+    let state = pickState(a, g, now, this.placedAt);
+    let px, py, faceDir = g.dir;
+    if (lead) {
+      // The player's gnome, drawn from the newest tick forward (motion.js).
+      [px, py] = lead.lead.place(a, g, lead.tick, alpha, lead.intent, dt);
+      if (state === WALK && !lead.lead.moving) state = IDLE;
+      else if (state === IDLE && lead.lead.moving) state = WALK;
+      faceDir = lead.lead.face || g.dir;
+    } else {
+      px = a.px + (g.px - a.px) * alpha;
+      py = a.py + (g.py - a.py) * alpha;
+    }
     this.state = state;
-    const px = a.px + (g.px - a.px) * alpha;
-    const py = a.py + (g.py - a.py) * alpha;
     boardToWorld(L.W, L.H, px / L.sub, py / L.sub, this.root.position);
-    if (g.dir) {
-      const target = YAW[g.dir];
+    // Keep turning toward the last way faced even once the gnome stops, so
+    // a turn that ends on a square centre never freezes half-way round.
+    if (faceDir) this.faceDir = faceDir;
+    if (this.faceDir) {
+      const target = YAW[this.faceDir];
       let d = target - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * 14);
+      this.yaw += d * Math.min(1, dt * TURN_RATE);
       this.root.rotation.y = this.yaw;
     }
-    const moving = state === WALK;
-    if (moving) this.phase += dt * 14;
-    else if (this.wasMoving) this.squash = 1; // a little squash on stopping
-    this.wasMoving = moving;
+    // Ground covered this frame, from the drawn position: the walk's weight
+    // rides on top of where the gnome is drawn and never moves it.
+    const wx = px / L.sub;
+    const wy = py / L.sub;
+    const dist = Number.isNaN(this.lastX) ? 0 : Math.abs(wx - this.lastX) + Math.abs(wy - this.lastY);
+    this.lastX = wx;
+    this.lastY = wy;
+    const covering = state !== OUT && state !== IDLE && dist > 1e-5;
+    if (covering) {
+      this.stillFor = 0;
+      this.walking = true;
+      if (this.stride.advance(dist)) this.footfall(state === DIZZY ? 0.6 : this.gait.weight, g.boots);
+    } else if (this.walking) {
+      // A frame or two without ground covered is not a stop yet.
+      this.stillFor += dt;
+      if (this.stillFor > 0.07 || state === OUT) {
+        this.walking = false;
+        if (state !== OUT && this.stride.stop()) this.footfall(0.55 * this.gait.weight, g.boots);
+        this.squash = 1; // a little squash on stopping
+      }
+    }
+    const walking = this.walking;
+    this.phase = this.stride.angle;
+    this.walkAmt += ((walking ? 1 : 0) - this.walkAmt) * Math.min(1, dt * 14);
     this.squash = Math.max(0, this.squash - dt * 6);
-    const bob = moving ? Math.abs(Math.sin(this.phase)) * 0.06 : 0;
-    const sq = 0.12 * this.squash * Math.sin(this.squash * Math.PI);
-    this.body.position.y = bob;
-    this.body.scale.set(1 + sq * 0.6, 1 - sq + (moving ? Math.cos(this.phase * 2) * 0.025 : 0), 1 + sq * 0.6);
+    this.stepSquash *= Math.exp(-dt * 16);
+    // The gnome's own gait (render/personality.js): how high it bobs, how
+    // hard it lands, how far it leans, how it rocks and swings its hips.
+    const gait = this.gait;
+    const lift = this.stride.lift * this.walkAmt;
+    const swing = Math.sin(this.phase) * this.walkAmt; // -1..1 over two steps
+    // Standing still: a small fidget now and then, its own kind per gait.
+    this.standFor = state === IDLE && !walking ? this.standFor + dt : 0;
+    const fid = fidget(this.gaitName, this.standFor, this.i, this.fid);
+    const re = this.reaction.update(now);
+    const sq = 0.12 * this.squash * Math.sin(this.squash * Math.PI) + gait.squash * this.stepSquash + re.squash;
+    this.body.position.y = Math.max(-0.04, lift * gait.bob + fid.lift + re.lift);
+    this.body.scale.set(1 + sq * 0.6, 1 - sq + lift * gait.bob * 0.5, 1 + sq * 0.6);
+    // Lean into the walk, rock back past upright on a stop.
+    const leanTo = walking && state !== OUT ? (state === DIZZY ? gait.lean * 0.5 : gait.lean) : 0;
+    const lean = this.lean.update(leanTo, dt) + re.lean;
 
     // Out: tips over and settles; the ring fades.
     this.outT = state === OUT ? Math.min(1, this.outT + dt * 2.5) : 0;
-    this.body.rotation.x = -this.outT * (Math.PI / 2) * 0.95;
+    this.body.rotation.x = lean * (1 - this.outT) - this.outT * (Math.PI / 2) * 0.95;
     this.body.position.y -= this.outT * 0.1;
     // Dizzy: stars spin, body sways and turns like a top winding down,
     // ground ring pulses wide, lantern gutters. Unmistakable at any size.
@@ -301,17 +486,27 @@ class GnomeView {
     this.stars.visible = dizzy;
     if (dizzy) {
       this.stars.rotation.y = now * 6;
-      this.stars.position.y = 1.02 + Math.sin(now * 7) * 0.04;
+      this.stars.position.y = this.starsY + Math.sin(now * 7) * 0.03;
       this.body.rotation.z = Math.sin(now * 9) * 0.2;
       this.body.rotation.y = Math.sin(now * 5.5) * 0.55;
     } else {
-      this.body.rotation.z *= 0.8;
-      this.body.rotation.y *= 0.8;
+      // Rock side to side with each step and swing the hips (gait), plus
+      // any fidget; eased so leaving the dizzy sway is smooth.
+      const ez = swing * gait.roll + fid.roll;
+      const ey = swing * gait.twist + fid.turn;
+      const k = Math.min(1, dt * 12);
+      this.body.rotation.z += (ez - this.body.rotation.z) * k;
+      this.body.rotation.y += (ey - this.body.rotation.y) * k;
     }
-    const ringPulse = dizzy ? 1 + Math.sin(now * 10) * 0.18 : 1;
+    const ringPulse = dizzy ? 1 + Math.sin(now * 10) * 0.1 : 1;
     this.ring.scale.setScalar(ringPulse);
-    this.ring.material.opacity =
-      (this.isPlayer ? 0.95 : 0.8) * (1 - this.outT * 0.8) * (dizzy ? 0.65 + Math.sin(now * 10) * 0.35 : 1);
+    const ringFade = (1 - this.outT * 0.8) * (dizzy ? 0.75 + Math.sin(now * 10) * 0.25 : 1);
+    for (const mat of this.ring.userData.mats) mat.opacity = mat.userData.base * ringFade;
+    if (this.arrow) {
+      // Held still: a slow, small breath, never a spin.
+      this.arrow.visible = state !== OUT;
+      this.arrow.children[0].position.y = Math.sin(now * 2.2) * 0.025;
+    }
 
     // Lantern sways with the walk; flame flickers. Dimmer per flame lost.
     this.lantern.rotation.z = Math.sin(this.phase * 0.5) * 0.25;
@@ -323,9 +518,17 @@ class GnomeView {
     // Bones of the real model, from the state alone.
     if (this.bones) {
       const k = Math.min(1, (now - this.placedAt) / PLACE_SECONDS);
-      const turns = boneTurns(state, this.phase, now, k, this.i);
-      for (const [name, b] of Object.entries(this.bones)) {
-        const [x, z] = turns[name] ?? [0, 0];
+      const turns = boneTurns(state, this.phase, now, k, this.i, gait);
+      for (const name in this.bones) {
+        const b = this.bones[name];
+        let [x, z] = turns[name] ?? [0, 0];
+        if (state === IDLE) {
+          if (name === "head") {
+            x += fid.headX;
+            z += fid.headZ;
+          } else if (name === "arm_up.L") x += fid.armL;
+          else if (name === "arm_up.R") x += fid.armR;
+        }
         b.b.quaternion.copy(b.rest).multiply(_q.setFromEuler(_e.set(x, 0, z)));
       }
     }
@@ -365,7 +568,23 @@ export class Gnomes {
     this.disposed = false;
     const lanterns = stage.tokens.core.lantern;
     this.views = lineUp.map((who, i) => new GnomeView(who, i, lanterns[i], i === 0, glow));
-    for (const v of this.views) this.group.add(v.root);
+    this._reacts = [];
+    this._sq = [0, 0];
+    // Where gnome i stands, in squares, or null when out (reactions).
+    this.at = (i) => {
+      const g = this.views[i]?.last;
+      if (!g || g.out) return null;
+      this._sq[0] = g.px / L.sub;
+      this._sq[1] = g.py / L.sub;
+      return this._sq;
+    };
+    for (const v of this.views) {
+      v.owner = this;
+      this.group.add(v.root);
+    }
+    /** Called on each footfall: (gnome index, world position, weight 0..1,
+     * has boots). Main sends it to the dust and the footstep sound. */
+    this.onStep = null;
     this.ready = Promise.all(
       this.views.map(async (v) => {
         const src = await loadModel(modelBase, v.who.id);
@@ -385,6 +604,13 @@ export class Gnomes {
 
   /** Reacts to the events of the last tick (sim/events.js). */
   react(events, now) {
+    // Body beats first (personality.js): a hop, a nod, a flinch, a jolt.
+    for (const r of reactionsFor(events, this.at, this.L.W, this._reacts)) {
+      const v = this.views[r.gnome];
+      if (!v) continue;
+      v.reaction.start(r.kind, now);
+      if (r.kind === "flinch" && now > v.moodUntil) v.setMood("worried", now, 0.5);
+    }
     for (const e of events) {
       const v = this.views[e.gnome];
       if (e.kind === "place" && v) {
@@ -396,7 +622,7 @@ export class Gnomes {
         v.setMood("scared", now, 0.9);
         for (const o of this.views) if (o !== v && o.lastBurst && now - o.lastBurst < 0.8) o.setMood("laugh", now, 1.4);
       } else if (e.kind === "pickup") {
-        const who = this.nearest(e.square);
+        const who = this.views[e.gnome] ?? this.nearest(e.square);
         if (who) who.setMood("happy", now, 1.1);
       } else if (e.kind === "ore") {
         // Cracking emberstone: a happy squint for whoever is nearest.
@@ -426,14 +652,18 @@ export class Gnomes {
     return best;
   }
 
-  update(prev, cur, alpha, dt, now) {
+  /**
+   * @param {{lead: import("./motion.js").Lead, intent: number, tick: number}|null} [lead]
+   *   when given, the player's gnome is drawn ahead from the newest tick
+   */
+  update(prev, cur, alpha, dt, now, lead = null) {
     const L = this.L;
     for (const v of this.views) {
       const a = readGnome(prev, L, v.i);
       const g = readGnome(cur, L, v.i);
       v.last = g;
       const sq = Math.round(g.py / L.sub) * L.W + Math.round(g.px / L.sub);
-      v.pose(a, g, alpha, L, dt, now, cur[L.danger + sq]);
+      v.pose(a, g, alpha, L, dt, now, cur[L.danger + sq], v.i === 0 ? lead : null);
     }
   }
 }

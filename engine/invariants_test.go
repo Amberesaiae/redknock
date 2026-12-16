@@ -34,6 +34,27 @@ func checkInvariants(g, prev *Game, start *Game) string {
 	if n := countBurning(g); n != g.burning {
 		return fmt.Sprintf("%d squares burn but burning is %d", n, g.burning)
 	}
+	// Game.breakNear, a speed-up for the bots, counts each square's
+	// breakable neighbours.
+	for s := 0; s < Squares; s++ {
+		n := uint8(0)
+		for d := uint8(DirUp); d <= DirLeft; d++ {
+			if t := neighbour(s, d); t >= 0 && breakable(g.cells[t]) {
+				n++
+			}
+		}
+		if g.breakNear[s] != n {
+			return fmt.Sprintf("square %d has %d breakable neighbours but breakNear is %d", s, n, g.breakNear[s])
+		}
+	}
+	var listed [Squares]bool
+	for k := 0; k < g.burning; k++ {
+		s := int(g.burnAt[k])
+		if listed[s] || g.flame[s] == 0 {
+			return fmt.Sprintf("burnAt[%d] = %d is listed twice or not burning", k, s)
+		}
+		listed[s] = true
+	}
 	armed := 0
 	for c := 0; c < MaxCharges4; c++ {
 		if g.charges[c].live {
@@ -48,6 +69,9 @@ func checkInvariants(g, prev *Game, start *Game) string {
 		fr := &g.fronts[f]
 		if !fr.live {
 			continue
+		}
+		if f >= g.frontsHi {
+			return fmt.Sprintf("front %d is live but frontsHi is %d", f, g.frontsHi)
 		}
 		if fr.left < 1 || fr.left > MaxReach || fr.dir < DirUp || fr.dir > DirLeft ||
 			fr.s < 0 || fr.s >= Squares || fr.owner < 0 || fr.owner >= Gnomes {

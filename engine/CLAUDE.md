@@ -16,6 +16,6 @@ Change the spec, the code, the tests and (if any score moves) the goldens and `R
 
 ## Files
 
-One file per phase or system: `game.go` (state, `Step`, end), `board.go` (mine, geometry), `move.go` (place, move, slide), `charge.go` (bursts, flames), `damage.go` (knocks, pickups), `cavein.go`, `bots.go` (bots and `Autopilot`), `score.go`, `tape.go` (tape and `Replay`), `hash.go` (hash and `Snapshot`), `rng.go`.
+One file per phase or system: `game.go` (state, `Step`, end), `board.go` (mine, geometry), `move.go` (place, move, slide), `charge.go` (bursts, flames), `damage.go` (knocks, pickups), `cavein.go`, `bots.go` (bots and `Autopilot`), `score.go`, `tape.go` (tape and `Replay`), `check.go` (a replay split across calls, for the two-part save), `state.go` (the game as compact text, for `check.go`), `hash.go` (hash and `Snapshot`), `rng.go`.
 
 Tests sit beside the code and name the spec section they prove. Run `go test ./engine`; fuzz with `go test ./engine -run '^$' -fuzz FuzzReplay -fuzztime 30s`.

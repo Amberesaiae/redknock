@@ -11,7 +11,13 @@ func (g *Game) phaseDamage() {
 			gn.dizzy--
 			continue
 		}
-		s := gn.square()
+		if g.burning == 0 {
+			continue // nothing burns, so nothing knocks
+		}
+		s := (gn.py/Sub)*W + gn.px/Sub // square() of a standing gnome
+		if gn.dir != DirNone {
+			s = squareAt(gn.px, gn.py, gn.dir)
+		}
 		if g.flame[s] == 0 {
 			continue
 		}
@@ -40,11 +46,12 @@ func (g *Game) putOut(i int) {
 func (g *Game) phasePickup() {
 	for i := 0; i < Gnomes; i++ {
 		gn := &g.gnomes[i]
-		if gn.out || !atCentre(gn.px, gn.py) {
+		// On a centre (atCentre written out), square is the one under it.
+		if gn.out || gn.px%Sub != 0 || gn.py%Sub != 0 {
 			continue
 		}
-		s := gn.square()
-		if g.cells[s] != CellFloor || g.kit[s] == KitNone {
+		s := (gn.py/Sub)*W + gn.px/Sub
+		if g.kit[s] == KitNone || g.cells[s] != CellFloor {
 			continue
 		}
 		// Kit a gnome cannot use is left on the floor for a rival, never

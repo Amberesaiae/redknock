@@ -1,6 +1,6 @@
 # docs/concepts/characters/
 
-Renders of the nine Knockers and their kit, made by tools/blender-gnomes. Rules: [../../../CLAUDE.md](../../../CLAUDE.md). Cast: [../../character-bible.md](../../character-bible.md). Scorecard: [../../scorecard.md](../../scorecard.md).
+Renders of the nine Knockers and their kit, made by tools/blender-gnomes. Rules: [../../../CLAUDE.md](../../../CLAUDE.md). Cast: [../../character-bible.md](../../character-bible.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

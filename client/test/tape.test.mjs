@@ -76,3 +76,15 @@ test("decodeTape and the rules agree on thousands of random tapes", () => {
   }
   assert.ok(accepted > 200, `only ${accepted} random tapes were legal; the test is too narrow`);
 });
+
+test("the recorder keeps at most a run's worth of ticks and resets", async () => {
+  const { Tape } = await import("../src/sim/tape.js");
+  const t = new Tape(3);
+  for (const s of [1, 2, 3, 4, 5]) t.push(s);
+  assert.equal(t.length, 3, "ticks past the end are ignored");
+  assert.equal(t.encode(R), "bcd");
+  t.reset();
+  assert.equal(t.length, 0);
+  t.push(6);
+  assert.equal(t.encode(R), "g");
+});

@@ -53,7 +53,7 @@ The other four themes (Mossy Upper Workings, Crystal Hollow, Frost Shaft, Ember 
 |---|---|
 | `core.danger` is used only for flames, fuses in their last 20 ticks and the cave-in tremble | The art bible: danger colour always means danger |
 | No theme palette colour may sit within a small distance of `core.danger` (checked by a script, ΔE in CIELAB under 20 fails) | Keeps danger readable in every theme, including Ember Deep |
-| `core.lantern[i]` is gnome i's colour: flame, ground ring, charge spark | The player colour is the lantern |
+| `core.lantern[i]` is gnome i's colour: flame, ground ring, charge spark | The player colour is the lantern; the ring's shape, not the colour, is the crew mark |
 | Every text colour pair meets 4.5:1 contrast | Readability (WCAG AA) |
 | Token names are lower camel case and stable; removing one is a version bump | Code refers to names |
 
@@ -108,3 +108,5 @@ Reaching the target is the "reduce for the web" step, done before the client loa
 ## 6.3 Sound
 
 All sound is made in code with Web Audio (fuse hiss, knock thud, rock crack, gnome voices as pitched blips), so there are no audio files to license. Volume, mute and a "reduce flashes and shake" toggle are on the title screen.
+
+Every sound is layered and never quite the same twice (`client/src/audio/audio.js`): a knock is a deep thump, a crack on top, a dusty roll and debris rattling after, each with a little random pitch, level and timing; rock crumbles with a crunch and pebbles; a barrel staves in with a wooden thunk, splinters and a ringing hoop; a charge lands with a papery thunk and its fuse catches; only the player's own lit fuse sputters, softly and sparsely until it is nearly out (rivals' fuses are seen, not heard, so the mix stays clear); knocked silly is a hollow bonk and cheeping grit; the cave-in is a rumble that builds from the Deep waking to the last second, with a thud and rubble for each square that fills. Footsteps follow each gnome's feet on screen (as many to a square as its gait takes, as hard as it lands), the player's loudest, a rival's quieter with distance, iron-toed with boots. The big sounds feed a short cave echo made in code. A compressor at the end of the chain and a voice budget (small sounds such as footsteps give way first) keep a chain of knocks loud but never clipped; volume and mute apply to all of it.

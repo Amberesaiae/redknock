@@ -1,6 +1,6 @@
 # docs/foundations/
 
-The engineering contract for Redknock: architecture, rules spec, replay format, realm API, client, tokens, testing, conventions and decision records. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: [../scorecard.md](../scorecard.md).
+The engineering contract for Redknock: architecture, rules spec, replay format, realm API, client, tokens, testing, conventions and decision records. Rules: [../../CLAUDE.md](../../CLAUDE.md). Plan: [../build-plan.md](../build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

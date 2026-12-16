@@ -22,6 +22,8 @@ const (
 func reset() {
 	days = avl.Tree{}
 	players = avl.Tree{}
+	waiting = avl.Tree{}
+	expiry = avl.Tree{}
 }
 
 // play runs a whole game on a day's mine and returns its tape and score.
@@ -374,6 +376,143 @@ func TestRenderOddPaths(t *testing.T) {
 			if strings.Contains(got, bad) {
 				t.Errorf("%q: page echoes %q", p, bad)
 			}
+		}
+	}
+}
+
+// short plays a day's mine sending one symbol every tick (place, and move
+// or stand) until the run ends, about 280 ticks of the player knocking
+// itself out. It is a genuine run that costs a seventh of a full one to
+// replay, so the tests below stay cheap in Gno.
+func short(day, sym int) (string, int) {
+	in := make([]int, 0, engine.RunTicks)
+	g := engine.New(engine.DaySeed(day, engine.DaySalt))
+	for !g.Done() {
+		g.Step(sym)
+		in = append(in, sym)
+	}
+	return engine.EncodeTape(in), g.Score()
+}
+
+// The stored entry is the replay's, not the client's: score, ticks, hash,
+// rules version and block height. Testing 7.6, good run recorded.
+func TestStoredEntryIsTheReplay(t *testing.T) {
+	reset()
+	tape, score := short(testDay, 8)
+	res, err := engine.Replay(engine.DaySeed(testDay, engine.DaySalt), tape)
+	if err != nil || res.Score != score {
+		t.Fatalf("replay %v %v", res, err)
+	}
+	if r := submit(alice, testDay, testDay, tape, score, 42); r != 1 {
+		t.Fatalf("rank %d", r)
+	}
+	e, ok := entryAt(testDay, 1)
+	if !ok || e.Player != alice || e.Score != res.Score || e.Ticks != res.Ticks || e.Hash != res.Hash ||
+		e.Rules != engine.RulesVersion || e.Height != 42 || e.Tape != tape {
+		t.Errorf("stored %+v, replay %+v", e, res)
+	}
+	want := `"score":` + num(res.Score) + `,"ticks":` + num(res.Ticks) + `,"hash":`
+	if !strings.Contains(LeaderboardJSON(testDay), want) {
+		t.Errorf("leaderboard %s", LeaderboardJSON(testDay))
+	}
+}
+
+// A genuine run that does not make a full top list returns rank 0, leaves
+// the list as it was, and still counts in the player's record. Realm spec
+// 4.2: "or 0 if it did not place".
+func TestRunOffTheFullBoardRanksZero(t *testing.T) {
+	reset()
+	for p := 0; p < board.TopN; p++ {
+		placeRun(testDay, board.Entry{Player: "g1top" + num(p), Score: 5000 + p, Ticks: 2400, Height: 1, Tape: "a2400"})
+	}
+	before := LeaderboardJSON(testDay)
+	tape, score := short(testDay, 5)
+	if r := submit(alice, testDay, testDay, tape, score, 9); r != 0 {
+		t.Fatalf("a run below a full board ranked %d", r)
+	}
+	if LeaderboardJSON(testDay) != before {
+		t.Errorf("the board changed")
+	}
+	if got := PlayerJSON(alice); got != `{"best":`+num(score)+`,"bestDay":20800,"runs":1,"lastDay":20800}` {
+		t.Errorf("player %s", got)
+	}
+}
+
+// Eviction is a write, so it happens only after a run is checked: refused
+// runs leave old boards alone, and a good run removes at most MaxEvict.
+// Realm spec 4.3, eviction.
+func TestEvictionOnlyAfterChecks(t *testing.T) {
+	reset()
+	for day := testDay - 12; day < testDay; day++ {
+		days.Set(board.DayKey(day), &board.Day{Day: day})
+	}
+	tape, score := short(testDay, 8)
+	panics(func() { submit(alice, testDay, testDay, tape, score+1, 5) })
+	panics(func() { submit(alice, testDay, testDay-2, tape, score, 5) })
+	panics(func() { submit(alice, testDay, testDay, "z", 0, 5) })
+	if days.Size() != 12 {
+		t.Fatalf("a refused run evicted: %d boards left of 12", days.Size())
+	}
+	if r := submit(alice, testDay, testDay, tape, score, 5); r != 1 {
+		t.Fatalf("rank %d", r)
+	}
+	// 12 old boards, two removed, today's added.
+	if days.Size() != 12-board.MaxEvict+1 || dayBoard(testDay-12) != nil || dayBoard(testDay-11) != nil || dayBoard(testDay-10) == nil {
+		t.Errorf("after one good run: %d boards", days.Size())
+	}
+}
+
+// A player's page lists their kept days, newest first, with rank and
+// score, each linked. Realm spec 4.6, u/<address>.
+func TestPlayerPageListsRecentDays(t *testing.T) {
+	reset()
+	today := Today()
+	t1, s1 := short(today-1, 8)
+	t0, s0 := short(today, 5)
+	submit(alice, today, today-1, t1, s1, 5)
+	submit(bob, today, today, t0, s0, 6)
+	submit(alice, today, today, t0, s0, 7)
+	rec := recentDays(alice)
+	if len(rec) != 2 || rec[0].Day != today || rec[0].Rank != 2 || rec[0].Score != s0 ||
+		rec[1].Day != today-1 || rec[1].Rank != 1 || rec[1].Score != s1 {
+		t.Fatalf("recent days %+v", rec)
+	}
+	page := Render("u/" + alice)
+	for _, want := range []string{
+		"runs saved: 2",
+		"| [" + num(today) + "](" + linkBase + ":day/" + num(today) + ") | [2](" + linkBase + ":run/" + num(today) + "/2) | " + num(s0) + " |",
+		"| [" + num(today-1) + "](" + linkBase + ":day/" + num(today-1) + ") | [1](",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("player page missing %q:\n%s", want, page)
+		}
+	}
+	table := page[strings.Index(page, "| Day |"):]
+	if strings.Index(table, "day/"+num(today)+")") > strings.Index(table, "day/"+num(today-1)+")") {
+		t.Errorf("newest day should come first:\n%s", page)
+	}
+}
+
+// Reads of a day with no runs, a closed day and a future day are well
+// formed and say so; no read panics. Realm spec 4.2 and 4.6.
+func TestEmptyAndFarDays(t *testing.T) {
+	reset()
+	today := Today()
+	if LeaderboardJSON(today) != "[]" || RunInputs(today, 1) != "" || PlayerJSON("g1nobody") != `{"best":0,"bestDay":0,"runs":0,"lastDay":0}` {
+		t.Errorf("empty reads")
+	}
+	cases := []struct {
+		path, want string
+	}{
+		{"day/" + num(today), "No runs yet"},
+		{"day/" + num(today+1), "has not started"},
+		{"day/" + num(today-board.KeepDays), "this one has gone"},
+		{"run/" + num(today) + "/1", "No run is stored"},
+		{"", "No runs yet"},
+	}
+	for _, c := range cases {
+		if got := Render(c.path); !strings.Contains(got, c.want) {
+			t.Errorf("%q: missing %q in:\n%s", c.path, c.want, got)
 		}
 	}
 }

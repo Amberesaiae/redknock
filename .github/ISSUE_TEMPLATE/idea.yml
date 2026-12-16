@@ -1,0 +1,41 @@
+name: 💡 Idea
+description: A new feature, a twist on the rules, or a way to make the Deep more fun.
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome, big or small. A few house rules first: the game stays original, family-friendly (nobody dies; gnomes get knocked silly) and free of real-money stakes. Our words for things are charge, knock, reach, flames and kit.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What part of Red Knock is it about?
+      options:
+        - How it plays (the rules)
+        - How it looks or sounds
+        - The page, menus or controls
+        - The realm, leaderboard or saving runs
+        - Docs, tools or tests
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would change, and what would a player feel or notice?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What problem does it solve, or what moment does it make better?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Does it change the rules?
+      description: Anything that can change a score or a replay is a rules change. Those need a new rules version and new package paths on chain, so they are weighed carefully.
+      options:
+        - label: Yes, it would change how scores or replays come out

@@ -27,6 +27,10 @@ func (e Error) Error() string {
 		return "redknock: the run ended before the tape did"
 	case ErrTapeTooShort:
 		return "redknock: the tape ended before the run did"
+	case ErrTapeChanged:
+		return "redknock: the tape is not the one this check began with"
+	case ErrStateDamaged:
+		return "redknock: the kept state of this check does not load"
 	}
 	return "redknock: unknown tape error"
 }
@@ -133,7 +137,9 @@ type Result struct {
 }
 
 // Replay plays a tape on a seed and checks that the run ends exactly at the
-// tape's last input. Replay format 3.3.
+// tape's last input. It decodes the tape once and steps it through a Check,
+// so a whole replay and a check split across calls share one path.
+// Replay format 3.3.
 func Replay(seed uint32, tape string) (Result, error) {
 	var in [RunTicks]int
 	n, err := DecodeTape(tape, in[:])
@@ -141,14 +147,8 @@ func Replay(seed uint32, tape string) (Result, error) {
 		return Result{}, err
 	}
 	g := New(seed)
-	for t := 0; t < n; t++ {
-		if g.Done() {
-			return Result{}, ErrTapeTooLong
-		}
-		g.Step(in[t])
+	if err := stepRange(g, in[:], 0, n); err != nil {
+		return Result{}, err
 	}
-	if !g.Done() {
-		return Result{}, ErrTapeTooShort
-	}
-	return Result{Score: g.score, Ticks: g.tick, EndReason: int(g.ended), Hash: g.Hash()}, nil
+	return result(g)
 }

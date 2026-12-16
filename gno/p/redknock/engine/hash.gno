@@ -142,7 +142,7 @@ func (g *Game) Snapshot(dst []int32) {
 	// the one after in 2, and so on until something stops it. Overlay that
 	// so the warning glow never calls a square safe the tick before a front
 	// reaches it.
-	for f := 0; f < MaxFronts; f++ {
+	for f := 0; f < g.frontsHi; f++ {
 		fr := &g.fronts[f]
 		if !fr.live {
 			continue

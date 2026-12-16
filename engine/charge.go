@@ -27,6 +27,7 @@ func frontBefore(a, b *Front) bool {
 // is the one credited for a knock in it.
 func (g *Game) light(s, owner int) {
 	if g.flame[s] == 0 {
+		g.burnAt[g.burning] = uint8(s)
 		g.burning++
 		g.flameOwner[s] = int8(owner)
 	}
@@ -38,21 +39,23 @@ func (g *Game) light(s, owner int) {
 // ticks T to T+FlameTicks-1: exactly FlameTicks ticks of damage, and a
 // cracking square opens FlameTicks ticks after it was lit.
 func (g *Game) phaseFlames() {
-	left := g.burning
-	for s := 0; s < Squares && left > 0; s++ {
-		if g.flame[s] == 0 {
-			continue
-		}
-		left--
+	// Each burning square ages on its own, so the list order (burnAt)
+	// does not matter; squares that go out leave the list.
+	n := 0
+	for k := 0; k < g.burning; k++ {
+		s := int(g.burnAt[k])
 		g.flame[s]--
 		if g.flame[s] == 0 {
-			g.burning--
 			g.flameOwner[s] = -1
 			if g.cells[s] == CellCracking {
 				g.cells[s] = CellFloor // hidden kit, if any, is now on the floor
 			}
+			continue
 		}
+		g.burnAt[n] = uint8(s)
+		n++
 	}
+	g.burning = n
 }
 
 // phaseBurst implements rules spec 2.5 phase 6: fuses count down, pending
@@ -79,15 +82,23 @@ func (g *Game) phaseBurst() {
 		}
 		left--
 		ch.fuse--
-		s := ch.square()
-		if ch.fuse > 0 && g.flame[s] > 0 {
+		if ch.fuse > 0 {
+			if g.burning == 0 {
+				continue // no lit square anywhere (burning counts them)
+			}
+			// square written out: a resting charge's square is the one under it.
+			s := (ch.y/Sub)*W + ch.x/Sub
+			if ch.slide != DirNone {
+				s = squareAt(ch.x, ch.y, ch.slide)
+			}
+			if g.flame[s] == 0 {
+				continue
+			}
 			// A charge resting in, or sliding into, a lit square goes off.
 			ch.fuse = 0
 			g.creditChain(int(g.flameOwner[s]), ch.owner)
 		}
-		if ch.fuse <= 0 {
-			enqueue(c)
-		}
+		enqueue(c)
 	}
 	// Fronts advance before bursts, in (placed, id, direction) order, so
 	// two fronts reaching one square on a tick light it for the earlier
@@ -95,7 +106,10 @@ func (g *Game) phaseBurst() {
 	// this tick; it joins the burst queue below.
 	var order [MaxFronts]int
 	m := 0
-	for f := 0; f < MaxFronts; f++ {
+	for g.frontsHi > 0 && !g.fronts[g.frontsHi-1].live {
+		g.frontsHi--
+	}
+	for f := 0; f < g.frontsHi; f++ {
 		if g.fronts[f].live {
 			order[m] = f
 			m++
@@ -127,7 +141,7 @@ func (g *Game) phaseBurst() {
 		g.armed--
 		ch.slide = DirNone
 		owner, reach, placed, id := ch.owner, ch.reach, ch.placed, ch.id
-		s := ch.square()
+		s := (ch.y/Sub)*W + ch.x/Sub // square with no slide
 		g.light(s, owner)
 		g.burnFloorKit(s)
 		g.chainOn(s, owner, enqueue)
@@ -163,6 +177,7 @@ func (g *Game) advanceFront(f int, enqueue func(int)) {
 			g.credit(fr.owner, PtsOre)
 		}
 		g.cells[t] = CellCracking
+		g.unbreak(t)
 		fr.live = false
 		return
 	case kind == CellCracking:
@@ -191,6 +206,9 @@ func (g *Game) startFront(s int, d uint8, reach, owner, placed, id int, enqueue 
 	for f := 0; f < MaxFronts; f++ {
 		if !g.fronts[f].live {
 			g.fronts[f] = Front{live: true, s: s, dir: d, left: reach, owner: owner, placed: placed, id: id}
+			if f >= g.frontsHi {
+				g.frontsHi = f + 1
+			}
 			return
 		}
 	}
@@ -211,6 +229,7 @@ func (g *Game) startFront(s int, d uint8, reach, owner, placed, id int, enqueue 
 				g.credit(owner, PtsOre)
 			}
 			g.cells[t] = CellCracking
+			g.unbreak(t)
 			return
 		}
 		if kind == CellCracking {
@@ -232,7 +251,15 @@ func (g *Game) chainOn(s, owner int, enqueue func(int)) {
 			continue
 		}
 		left--
-		if o.fuse > 0 && o.square() == s {
+		if o.fuse <= 0 {
+			continue
+		}
+		// square written out: a resting charge's square is the one under it.
+		os := (o.y/Sub)*W + o.x/Sub
+		if o.slide != DirNone {
+			os = squareAt(o.x, o.y, o.slide)
+		}
+		if os == s {
 			o.fuse = 0
 			enqueue(c)
 			g.creditChain(owner, o.owner)

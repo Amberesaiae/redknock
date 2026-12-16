@@ -2,7 +2,7 @@
 
 How Redknock is built, written before the code. Every file in the code follows these pages; when code and a page disagree, fix one of them in the same commit.
 
-Rules for anyone changing the repo: [../../CLAUDE.md](../../CLAUDE.md). What we are judged on: [../scorecard.md](../scorecard.md). What the game is: [../what-makes-redknock.md](../what-makes-redknock.md). When things land: [../build-plan.md](../build-plan.md).
+Rules for anyone changing the repo: [../../CLAUDE.md](../../CLAUDE.md). What we are judged on: `docs/scorecard.md` (kept in the private repo). What the game is: [../what-makes-redknock.md](../what-makes-redknock.md). When things land: [../build-plan.md](../build-plan.md).
 
 | Page | What it settles |
 |---|---|
@@ -21,7 +21,7 @@ Rules for anyone changing the repo: [../../CLAUDE.md](../../CLAUDE.md). What we 
 
 ## Status of facts
 
-Facts about Gno.land that this session could not check with the Gno tools are marked **unverified**. The Gno toolchain is not installed here, so `gno test` and gas measurements must be run by Esaiae or after an approved install. Everything marked unverified is listed in [07-testing.md](07-testing.md#what-only-gno-can-confirm).
+Some pages were written before the Gno toolchain was installed, and mark facts about Gno.land as **unverified**. Gno was installed on 14 December 2026 and the realm went live on the Onyx testnet on 16 December; what `gno test`, gas measurement and the live chain settled, and what is still open, is listed in [07-testing.md](07-testing.md#77-what-only-gno-can-confirm) and the [deploy record](../deploy-record-20261216.md).
 
 ## Diagrams
 
@@ -32,7 +32,7 @@ Every workflow and lifecycle has a Mermaid diagram with text beside it. GitHub d
 | System context, components | [01-architecture.md](01-architecture.md) |
 | Match lifecycle (lobby, seed, play, submit, verify, record) | [workflows/README.md](workflows/README.md), [lifecycles/run.md](lifecycles/run.md) |
 | Game tick and engine loop | [02-rules-spec.md §2.5](02-rules-spec.md#25-one-tick) |
-| Chain reaction | [02-rules-spec.md phase 5](02-rules-spec.md#phase-5-fuses-and-chains) |
+| Chain reaction | [02-rules-spec.md phase 6](02-rules-spec.md#phase-6-fuses-fronts-and-bursts) |
 | Random numbers and seed flow | [02-rules-spec.md §2.7](02-rules-spec.md#27-random-numbers-and-the-seed) |
 | Bot decision | [02-rules-spec.md §2.9](02-rules-spec.md#29-bots) |
 | Tape checks and on-chain verification | [03-replay-format.md](03-replay-format.md) |

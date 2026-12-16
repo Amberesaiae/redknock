@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(ROOT, "dist");
 const C = join(ROOT, "client");
-const PAGE = ["index.html", "style.css", "src", "design", "wasm"];
+const PAGE = ["index.html", "style.css", "menu.css", "src", "design", "wasm"];
 const SKIP = new Set(["CLAUDE.md", "GO_VERSION"]);
 // The vendor files the page actually imports (import map + addons), plus
 // the licence. SHA256SUMS/VERSION stay in the repo, not in dist.

@@ -87,6 +87,16 @@ test("pendingStatus knows today, yesterday, closed, future, wrong rules", () => 
   assert.equal(at(20434, 99), "wrong-rules"); // version gate beats the window
 });
 
+test("pendingStatus refuses to save when the realm plays other rules (replay format 3.6)", () => {
+  const st = (realmRules) => pendingStatus({ ...good, day: 20435, rules: 3 }, { today: 20435, rulesVersion: 3, realmRules });
+  assert.equal(st(null), "today"); // realm not read yet: the page's own gates decide
+  assert.equal(st(3), "today"); // same rules as the realm
+  assert.equal(st(4), "realm-rules"); // the realm moved on: reload first
+  assert.equal(st(2), "realm-rules");
+  // the run's own rules are checked first, so its message names the run
+  assert.equal(pendingStatus({ ...good, day: 20435, rules: 2 }, { today: 20435, rulesVersion: 3, realmRules: 4 }), "wrong-rules");
+});
+
 test("clearPending with an expected run cannot delete a newer run", () => {
   const st = new Mem();
   const newer = { ...good, score: 2000, tape: "b2400", at: good.at + 60000 };

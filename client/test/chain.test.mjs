@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   Chain, OfflineError, NotConfiguredError, UnconfirmedError, TimeoutError,
-  FALLBACK_GAS_WANTED, MEASURED_SUBMIT_GAS, GAS_MARGIN,
+  FALLBACK_GAS_WANTED, MEASURED_SUBMIT_GAS, GAS_MARGIN, MAX_GAS_WANTED, BLOCK_GAS_LIMIT,
   abciData, abciQueryBody, formatGnot, gasFeeFor, goString, stringResult, submitMessage,
 } from "../src/chain/gno.js";
 import { settings, validateSettings, realmPathOf } from "../src/chain/settings.js";
@@ -64,7 +64,7 @@ test("the shipped settings point at the live testnet realm, no placeholder", asy
   const c = new Chain(settings, () => (called = true));
   assert.equal(c.online, true);
   assert.equal(settings.chainId, "onyx-1");
-  assert.equal(realmPathOf(settings), "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock");
+  assert.equal(realmPathOf(settings), "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1");
   assert.equal(called, false); // construction alone never calls out
   // An explicitly offline build still refuses before touching the network.
   const off = new Chain({ ...settings, network: "offline", rpc: "", chainId: "", namespace: "", realmPath: "" }, () => (called = true));
@@ -91,6 +91,24 @@ test("half-filled or placeholder config reports not configured, never a placehol
   // namespace alone derives the realm path; clientURL is not required.
   assert.equal(validateSettings({ ...net, realmPath: "", clientURL: "" }).online, true);
   assert.equal(realmPathOf({ ...net, realmPath: "" }), "gno.land/r/x/redknock");
+});
+
+test("a versioned realm path validates; a bad suffix or namespace mismatch does not", () => {
+  const v1 = { ...net, realmPath: "gno.land/r/x/redknock/v1" };
+  assert.equal(validateSettings(v1).online, true);
+  assert.equal(realmPathOf(v1), "gno.land/r/x/redknock/v1");
+  assert.equal(validateSettings({ ...net, realmPath: "gno.land/r/x/redknock/v12" }).online, true);
+  for (const bad of ["gno.land/r/x/redknock/v", "gno.land/r/x/redknock/v1x",
+                     "gno.land/r/x/redknock/1", "gno.land/r/x/redknockv1",
+                     "gno.land/r/x/redknock/v1/extra"]) {
+    assert.equal(validateSettings({ ...net, realmPath: bad }).online, false, bad);
+  }
+  const mismatch = validateSettings({ ...net, namespace: "y", realmPath: "gno.land/r/x/redknock/v1" });
+  assert.equal(mismatch.online, false);
+  assert.match(mismatch.problems.join(" "), /does not match/);
+  const placeholder = validateSettings({ ...net, namespace: "namespace", realmPath: "gno.land/r/namespace/redknock/v1" });
+  assert.equal(placeholder.online, false);
+  assert.match(placeholder.problems.join(" "), /placeholder/);
 });
 
 test("an abci_query body carries the path and base64 data", () => {
@@ -137,9 +155,9 @@ test("goString escapes quotes, backslashes and non-ASCII", () => {
 });
 
 test("fallback gas is the measured maximum plus margin, never the old 50M", async () => {
-  assert.equal(FALLBACK_GAS_WANTED, Math.ceil(MEASURED_SUBMIT_GAS.max * GAS_MARGIN));
-  assert.ok(FALLBACK_GAS_WANTED > MEASURED_SUBMIT_GAS.max);
-  assert.ok(FALLBACK_GAS_WANTED < 3_000_000_000); // under the recorded default block limit
+  assert.equal(FALLBACK_GAS_WANTED, Math.min(Math.ceil(MEASURED_SUBMIT_GAS.max * GAS_MARGIN), MAX_GAS_WANTED));
+  assert.ok(MAX_GAS_WANTED < BLOCK_GAS_LIMIT);
+  assert.ok(FALLBACK_GAS_WANTED < 3_000_000_000); // under the live block limit
   const state = realmState();
   const wallet = fakeWallet({
     DoContract: async (req) => {
@@ -285,4 +303,70 @@ test("a wallet refusal is an error, not a confirmation", async () => {
     DoContract: async () => ({ status: "failure", message: "User rejected" }),
   });
   await assert.rejects(chainWith(state, wallet).submit(run), /User rejected/);
+});
+
+test("ghost, board and player reads send whole numbers and quoted text only", async () => {
+  const node = fakeNode((expr) => (expr.includes("RunInputs") ? "a2400" : expr.includes("PlayerJSON") ? '{"best":0}' : "[]"));
+  const c = new Chain(net, node.fetch);
+  assert.equal(await c.runInputs(20800, 3), "a2400");
+  assert.deepEqual(await c.leaderboard(20800), []);
+  assert.deepEqual(await c.player("g1abc"), { best: 0 });
+  // Anything that is not a whole number becomes one, so no text reaches
+  // the expression the node evaluates.
+  await c.runInputs("1); evil(", 2.7);
+  await c.leaderboard("x");
+  await c.player('g1"); evil("');
+  assert.deepEqual(node.calls, [
+    "gno.land/r/x/redknock.RunInputs(20800, 3)",
+    "gno.land/r/x/redknock.LeaderboardJSON(20800)",
+    'gno.land/r/x/redknock.PlayerJSON("g1abc")',
+    "gno.land/r/x/redknock.RunInputs(0, 2)",
+    "gno.land/r/x/redknock.LeaderboardJSON(0)",
+    'gno.land/r/x/redknock.PlayerJSON("g1\\"); evil(\\"")',
+  ]);
+});
+
+test("the Render page is read with qrender at the realm path", async () => {
+  const seen = [];
+  const fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push([body.params.path, Buffer.from(body.params.data, "base64").toString()]);
+    return { ok: true, json: async () => ({ result: { response: { ResponseBase: { Data: Buffer.from("# Redknock").toString("base64") } } } }) };
+  };
+  assert.equal(await new Chain(net, fetch).render("day/20800"), "# Redknock");
+  assert.deepEqual(seen, [["vm/qrender", "gno.land/r/x/redknock:day/20800"]]);
+});
+
+test("a node answering an HTTP error is an error, not an empty answer", async () => {
+  const fetch = async () => ({ ok: false, status: 502, json: async () => ({}) });
+  await assert.rejects(new Chain(net, fetch).dayInfo(), /node answered 502/);
+});
+
+test("connect: no Adena, a refused connection and a missing address are refusals; already connected is fine", async () => {
+  const state = realmState();
+  const none = new Chain(net, nodeFor(state).fetch, { sleep: noSleep });
+  const saved = globalThis.adena;
+  delete globalThis.adena;
+  try {
+    await assert.rejects(none.connect(), (e) => e.code === "adena-missing" && /not installed/.test(e.message) && e.installURL.startsWith("https://"));
+  } finally {
+    if (saved !== undefined) globalThis.adena = saved;
+  }
+  const refused = fakeWallet({ AddEstablish: async () => ({ status: "failure", message: "Nope" }) });
+  await assert.rejects(chainWith(state, refused).connect(), /Nope/);
+  const already = fakeWallet({ AddEstablish: async () => ({ status: "failure", type: "ALREADY_CONNECTED" }) });
+  assert.equal(await chainWith(state, already).connect(), "g1player");
+  const noAccount = fakeWallet({ GetAccount: async () => ({ status: "failure", message: "Locked" }) });
+  await assert.rejects(chainWith(state, noAccount).connect(), /Locked/);
+  const noAddress = fakeWallet({ GetAccount: async () => ({ status: "success", data: { chainId: "test-x" } }) });
+  await assert.rejects(chainWith(state, noAddress).connect(), /did not give an account address/);
+});
+
+test("offline settings refuse every read and the wallet before touching the network", async () => {
+  let touched = 0;
+  const fetch = async () => { touched++; return {}; };
+  const off = new Chain({ ...settings, rpc: "" }, fetch, { wallet: fakeWallet() });
+  await assert.rejects(off.dayInfo(), OfflineError);
+  await assert.rejects(off.connect(), OfflineError);
+  assert.equal(touched, 0);
 });

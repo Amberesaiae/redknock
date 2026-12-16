@@ -1,6 +1,6 @@
 # assets/
 
-Game assets the client loads: models, and later sounds and textures. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [../docs/build-plan.md](../docs/build-plan.md). Scorecard: [../docs/scorecard.md](../docs/scorecard.md).
+Game assets the client loads: models, and later sounds and textures. Rules: [../CLAUDE.md](../CLAUDE.md). Plan: [../docs/build-plan.md](../docs/build-plan.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

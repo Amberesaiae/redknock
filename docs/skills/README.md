@@ -12,4 +12,4 @@ Where a guide and the [rules spec](../foundations/02-rules-spec.md) disagree on 
 6. [Go to wasm, and the parity test](06-go-to-wasm-and-parity.md): one rules package in the realm, the page and the tests.
 7. [Reading and saving on chain](07-chain-read-and-save.md): free reads, one signed call per action, Adena.
 
-Background: [go-engines.md](../go-engines.md) (Go engines and games), [engine-study.md](../engine-study.md), [3d-front-end.md](../3d-front-end.md).
+Background: the early engine and 3D studies, kept with the team.

@@ -1,9 +1,9 @@
 // settings.js is the one place the client learns which chain to talk to
 // (05-client.md 5.5): testnet and mainnet differ by these lines only.
 //
-// It ships filled for the Onyx testnet deployment of 16 December 2026
-// (docs/deploy-record-20261216.md): live-connected, so saving a run talks
-// to the deployed realm. Offline is still a complete way to play — clear
+// It ships filled for the Onyx testnet v1 deployment of 16 December 2026
+// (docs/deploy-record-20261216.md): live-connected to the two-part-save
+// realm at .../redknock/v1, so saving a run talks to the deployed realm. Offline is still a complete way to play — clear
 // the OWNER-FILL values and runs are played, checked by replay and kept
 // on this device, with no network call at all. Nothing here invents a
 // namespace, an address or an RPC URL: while any required value is empty
@@ -27,7 +27,7 @@ export const settings = Object.freeze({
    * Full realm path, e.g. "gno.land/r/<namespace>/redknock". Leave empty to
    * derive it from `namespace`; set it only if the deployed path differs.
    */
-  realmPath: "",
+  realmPath: "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1",
   /**
    * Where this client is served, e.g. "https://<host>/". The realm's Render
    * page carries its own copy (`clientURL` in render.gno); this one is not
@@ -98,9 +98,11 @@ export function validateSettings(s = settings) {
   if (!s.rpc) problems.push("rpc is not configured");
   else if (!isUrl(s.rpc, ["https:", "http:"])) problems.push("rpc is not a valid http(s) URL");
   if (!s.chainId) problems.push("chainId is not configured");
-  const segment = realmPath.match(/^gno\.land\/r\/([^/]+)\/redknock$/)?.[1];
+  // A versioned realm (testnet v1, deployed beside the v0 realm whose path
+  // can never republish) sits at .../redknock/v<N>; the bare path is v0.
+  const segment = realmPath.match(/^gno\.land\/r\/([^/]+)\/redknock(?:\/v\d+)?$/)?.[1];
   if (!realmPath) problems.push("namespace/realmPath is not configured");
-  else if (!segment) problems.push(`realmPath "${realmPath}" is not of the form gno.land/r/<namespace>/redknock`);
+  else if (!segment) problems.push(`realmPath "${realmPath}" is not of the form gno.land/r/<namespace>/redknock[/v<N>]`);
   else if (PLACEHOLDERS.has(segment)) problems.push(`namespace "${segment}" is a placeholder, not a deployed namespace`);
   if (s.namespace && segment && s.namespace.trim() !== segment) {
     problems.push(`namespace "${s.namespace}" does not match realmPath "${realmPath}"`);

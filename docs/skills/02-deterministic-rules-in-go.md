@@ -1,6 +1,6 @@
 # 2. Deterministic rules in Go
 
-**Learned from:** how small Go games keep their logic in plain structs, the Gno docs on what the chain allows, and the Pommerman and Bomberman-clone study in deep-mechanics.md.
+**Learned from:** how small Go games keep their logic in plain structs, the Gno docs on what the chain allows, and an early study of open-source grid action games and agent arenas.
 
 ## Rules for the rules package
 

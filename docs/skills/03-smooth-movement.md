@@ -1,6 +1,6 @@
 # 3. Smooth movement between breaths
 
-**Learned from:** grid games built on Ebitengine and the tweening libraries around it (gween, ganim8), and the Bomberman-clone study (corner assist, collision boxes).
+**Learned from:** grid games built on Ebitengine and the tweening libraries around it (gween, ganim8), and an early study of open-source grid action games (corner assist, collision boxes).
 
 ## The idea
 

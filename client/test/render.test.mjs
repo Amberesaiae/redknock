@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { nodeRules } from "./node-rules.mjs";
 import { diff } from "../src/sim/events.js";
 import { Board } from "../src/render/board.js";
-import { Gnomes } from "../src/render/gnomes.js";
+import { Gnomes, loadModel } from "../src/render/gnomes.js";
 import { Effects } from "../src/render/fx.js";
 import { lineUp } from "../src/render/cast.js";
 
@@ -137,9 +137,15 @@ test("dispose frees owned GPU parts and keeps shared model parts (S3-23)", async
   const owned = [];
   const shared = [];
   for (const v of gnomes.views) {
-    owned.push(v.ring.geometry, v.ring.material, v.lanternFlame.geometry, v.lanternFlame.material);
-    v.stars.traverse((o) => { if (o.geometry) owned.push(o.geometry); if (o.material) owned.push(o.material); });
+    owned.push(v.lanternFlame.geometry, v.lanternFlame.material);
+    // Crew marks (ring, player marker) and the dizzy stars are owned.
+    for (const part of [v.ring, v.arrow, v.stars]) {
+      part?.traverse((o) => { if (o.geometry) owned.push(o.geometry); if (o.material) owned.push(o.material); });
+    }
+    // The model's geometry and materials are shared with the cache: the
+    // model is drawn as it was made, with no rim or tint on top (clarity).
     v.model.traverse((o) => { if (o.geometry) shared.push(o.geometry); if (o.material) shared.push(o.material); });
+    (await loadModel(MODELS, v.who.id))?.traverse((o) => { if (o.material) shared.push(o.material); });
   }
   [...owned, ...shared].forEach(watch);
   gnomes.dispose();

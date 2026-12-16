@@ -1,6 +1,6 @@
 # 5. The refined 3D look
 
-**Learned from:** G3N and Tetra3D (scene graphs, glTF, baked light), Kaiju (layered particle systems, live shaders), and the three.js recipe in [3d-front-end.md](../3d-front-end.md).
+**Learned from:** G3N and Tetra3D (scene graphs, glTF, baked light), Kaiju (layered particle systems, live shaders), and the team's early three.js study.
 
 Esaiae's direction (13 December): natural and balanced, with best-practice lighting and theme changes; not over-bright, and a look of its own, not Gnogolf's. Esaiae chose this 3D look over an earlier darker, candlelit 2D style. The full direction is in [art-bible.md](../art-bible.md).
 

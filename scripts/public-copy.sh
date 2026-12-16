@@ -46,7 +46,11 @@ esac
 # around a named commercial game, and the internal play-test defect
 # register (docs/DEFECTS-20261215.md: an internal working record, partly
 # superseded by later fixes; the honest limits it found are carried in
-# README.md and docs/scorecard.md, which do go public). The list is the
+# README.md). Since 16 Dec it also leaves out the team's private handoff
+# note (contact and eligibility answers), the internal submission plan and
+# self-scored scorecard (prize notes, a stale status), and
+# early studies that name other games or are superseded; all stay in this
+# private repo. The list is the
 # one in docs/submission-plan.md; change both together.
 EXCLUDE=(
   'docs/ELIGIBILITY-GNO.md'
@@ -65,6 +69,13 @@ EXCLUDE=(
   'docs/deep-mechanics.md'
   'docs/fact-check-13-dec.md'
   'docs/DEFECTS-20261215.md'
+  'docs/HANDOFF-CLAUDE-20261216.md'
+  'docs/submission-plan.md'
+  'docs/scorecard.md'
+  'docs/engine-study.md'
+  'docs/go-engines.md'
+  'docs/3d-front-end.md'
+  'docs/ui-polish.md'
 )
 
 mkdir -p "$OUT"
@@ -75,7 +86,7 @@ if [ "$WORKING_TREE" = 0 ] && git rev-parse --verify --quiet HEAD >/dev/null 2>&
   fi
   specs=()
   for p in "${EXCLUDE[@]}"; do specs+=(":(exclude)$p"); done
-  git archive --format=tar HEAD -- . "${specs[@]}" | tar --no-same-owner -x -C "$OUT"
+  git archive --format=tar HEAD -- . "${specs[@]}" | tar -x -C "$OUT"
 else
   if [ "$WORKING_TREE" = 1 ]; then
     echo "public-copy: source is the working tree (--working-tree)"
@@ -85,7 +96,7 @@ else
   # Copy everything, then remove exclusions and build output. The removal
   # list mirrors .gitignore so an exported tree yields the same copy a
   # clone would.
-  tar -cf - --exclude='./.git' . | tar --no-same-owner -x -C "$OUT"
+  tar -cf - --exclude='./.git' . | tar -x -C "$OUT"
   for p in "${EXCLUDE[@]}"; do rm -rf "$OUT/$p"; done
   rm -rf "$OUT/.git" "$OUT/dist" "$OUT/build" "$OUT/node_modules" \
     "$OUT/.realmcheck" "$OUT/tools/blender-gnomes/out" \
@@ -116,7 +127,9 @@ missing=0
 for p in "${EXCLUDE[@]}"; do
   base=$(basename "$p")
   # A link target containing the excluded name: ]( ... base ... )
-  hits=$(grep -rInF "](" "$OUT" --include='*.md' 2>/dev/null | grep -F "$base" | sort -u || true)
+  # Only the link target counts, so a plain mention of the name on the same
+  # line as some other link is not a hit.
+  hits=$(grep -rInoE '\]\([^)]*\)' "$OUT" --include='*.md' 2>/dev/null | grep -F "$base" | sort -u || true)
   if [ -n "$hits" ]; then
     echo "$hits" | sed "s#^$OUT/#  #"
     missing=1

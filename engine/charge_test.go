@@ -16,6 +16,7 @@ func TestPhase6BurstShape(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(5, 3)] = CellRock
+	g.countBreakNear()
 	g.addCharge(0, sq(3, 3), 1, 2)
 	burstNow(g)
 	lit := []int{sq(3, 3), sq(3, 1), sq(3, 2), sq(4, 3), sq(5, 3), sq(2, 3), sq(1, 3), sq(3, 4), sq(3, 5)}
@@ -53,6 +54,7 @@ func TestPhase6OreScores(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(4, 1)] = CellOre
+	g.countBreakNear()
 	g.addCharge(0, sq(3, 1), 1, 2)
 	burstNow(g)
 	if g.score != PtsCrack+PtsOre {
@@ -64,6 +66,7 @@ func TestPhase6OnlyPlayerScores(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(4, 1)] = CellOre
+	g.countBreakNear()
 	g.addCharge(2, sq(3, 1), 1, 2)
 	burstNow(g)
 	if g.score != 0 {
@@ -92,6 +95,7 @@ func TestPhase6FirstBurstGetsCrackCredit(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(4, 3)] = CellRock
+	g.countBreakNear()
 	// Bot 1's charge was placed first, so it bursts first and cracks the rock.
 	g.tick = 5
 	g.addCharge(1, sq(5, 3), 1, 2)
@@ -132,6 +136,7 @@ func TestPhase6BarrelKitSurvivesAndAppears(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(4, 1)] = CellBarrel
+	g.countBreakNear()
 	g.kit[sq(4, 1)] = KitBootsKind
 	g.addCharge(0, sq(3, 1), 1, 2)
 	burstNow(g)
@@ -245,6 +250,7 @@ func TestPhase6BurstOrderPlacedThenID(t *testing.T) {
 	g := blank()
 	g.park()
 	g.cells[sq(4, 3)] = CellRock
+	g.countBreakNear()
 	g.tick = 5
 	g.addCharge(1, sq(5, 3), 1, 2) // id 0, placed 5
 	g.addCharge(0, sq(3, 3), 1, 2) // id 1, placed 5

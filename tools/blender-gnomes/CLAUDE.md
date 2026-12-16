@@ -1,6 +1,6 @@
 # tools/blender-gnomes/
 
-Blender scripts that build the Knockers, their kit and the arena by code, rig them, and render sheets. Rules: [../../CLAUDE.md](../../CLAUDE.md). Cast: [../../docs/character-bible.md](../../docs/character-bible.md). Scorecard: [../../docs/scorecard.md](../../docs/scorecard.md).
+Blender scripts that build the Knockers, their kit and the arena by code, rig them, and render sheets. Rules: [../../CLAUDE.md](../../CLAUDE.md). Cast: [../../docs/character-bible.md](../../docs/character-bible.md). Scorecard: `docs/scorecard.md` (kept in the private repo).
 
 ## Rules here
 

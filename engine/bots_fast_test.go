@@ -334,6 +334,18 @@ func (g *Game) inLineWithRivalRef(i, s, reach int) bool {
 }
 
 // countBurning counts the squares with a flame.
+// rebuildBurning sets Game.burning and Game.burnAt from the flame map,
+// for tests that light squares by hand.
+func rebuildBurning(g *Game) {
+	g.burning = 0
+	for s := 0; s < Squares; s++ {
+		if g.flame[s] > 0 {
+			g.burnAt[g.burning] = uint8(s)
+			g.burning++
+		}
+	}
+}
+
 func countBurning(g *Game) int {
 	n := 0
 	for s := 0; s < Squares; s++ {
@@ -457,7 +469,8 @@ func TestFastBotsMatchPlainBotsCrowded(t *testing.T) {
 					owner: intn(&rng, Gnomes)}
 			}
 		}
-		g.burning = countBurning(g)
+		rebuildBurning(g)
+		g.frontsHi = 8
 		g.armed = 0
 		for c := 0; c < MaxCharges4; c++ {
 			if g.charges[c].live {

@@ -63,6 +63,142 @@ export function rock(size, seed, detail = 2, flat = 0.78) {
   return g;
 }
 
+/** Smooth 3D value noise on a seeded lattice, 0..1 (looks only). */
+function noise3(seed, n = 6) {
+  const rnd = looksRandom(seed);
+  const g = new Float32Array(n * n * n);
+  for (let i = 0; i < g.length; i++) g[i] = rnd();
+  const at = (x, y, z) => g[((((z % n) + n) % n) * n + (((y % n) + n) % n)) * n + (((x % n) + n) % n)];
+  const sm = (t) => t * t * (3 - 2 * t);
+  return (x, y, z) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+    const fx = sm(x - x0), fy = sm(y - y0), fz = sm(z - z0);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const plane = (zz) =>
+      lerp(lerp(at(x0, y0, zz), at(x0 + 1, y0, zz), fx), lerp(at(x0, y0 + 1, zz), at(x0 + 1, y0 + 1, zz), fx), fy);
+    return lerp(plane(z0), plane(z0 + 1), fz);
+  };
+}
+
+/** Adds a colour attribute (all white) to a non-indexed geometry. */
+function withColour(g) {
+  if (!g.attributes.color) g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+  return g;
+}
+
+/**
+ * A chunky boulder of breakable rock that fills most of its square, so the
+ * mine reads dense and solid: a squarish dome (a superellipsoid, square in
+ * plan so neighbours sit close, round on top so it never reads as a cut
+ * pillar), broken into craggy facets, with a flared foot and light baked
+ * into vertex colours: dark where it meets the floor, bright on top, each
+ * facet a little different. Sits on y = 0. Use with a vertexColors material.
+ * @param {number} width across the square (1 is a whole square)
+ * @param {number} height
+ * @param {number} seed
+ */
+export function rockBlock(width, height, seed) {
+  const rnd = looksRandom(seed);
+  const n1 = noise3(seed * 7 + 1);
+  const n2 = noise3(seed * 13 + 5, 9);
+  const g = new THREE.IcosahedronGeometry(1, 4);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  const moved = new Map();
+  const half = width / 2;
+  // Roundness in plan (1 is round, lower is squarer) and over the top: a
+  // boulder, round where the pillars are square (clarity verdict, 16 Dec:
+  // squarish rock read too much like the pillars that never break).
+  const ePlan = 0.78;
+  const eUp = 0.8;
+  // Two cracks cut across the top: dark seams that say "this one breaks".
+  const cracks = [0, 1].map(() => {
+    const a = rnd() * Math.PI;
+    return [Math.cos(a), 0.35 * (rnd() - 0.5), Math.sin(a), (rnd() - 0.5) * 0.5];
+  });
+  const crackAt = (x, y, z) => {
+    let d = 9;
+    for (const [a, b, c, o] of cracks) d = Math.min(d, Math.abs(a * x + b * y + c * z - o));
+    return d;
+  };
+  const sp = (x, e) => Math.sign(x) * Math.abs(x) ** e;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const key = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`;
+    let out = moved.get(key);
+    if (!out) {
+      // Superellipsoid from the sphere: square in plan, a dome above.
+      const lat = Math.asin(Math.max(-1, Math.min(1, v.y)));
+      const lon = Math.atan2(v.z, v.x);
+      const cl = Math.cos(lat);
+      let x = sp(cl, eUp) * sp(Math.cos(lon), ePlan);
+      let z = sp(cl, eUp) * sp(Math.sin(lon), ePlan);
+      let y = sp(Math.sin(lat), eUp);
+      // Crags: two scales of noise pushed out along the surface.
+      const d = (n1(v.x * 2.2 + 3, v.y * 2.2 + 3, v.z * 2.2 + 3) - 0.5) * 0.3 + (n2(v.x * 5 + 7, v.y * 5 + 7, v.z * 5 + 7) - 0.5) * 0.12;
+      // A groove along each crack, on the upper part only.
+      const groove = v.y > 0.05 ? Math.max(0, 1 - crackAt(v.x, v.y, v.z) / 0.09) : 0;
+      const k = 1 + d - groove * 0.06;
+      x *= half * k;
+      z *= half * k;
+      y = y < 0 ? 0 : y * height * (0.82 + d * 0.5);
+      // A flared foot, so the block stands planted instead of floating.
+      const y01 = y / height;
+      const flare = y01 < 0.28 ? 1 + 0.09 * (1 - y01 / 0.28) : 1;
+      x = Math.max(-half - 0.04, Math.min(half + 0.04, x * flare));
+      z = Math.max(-half - 0.04, Math.min(half + 0.04, z * flare));
+      out = [x, y, z];
+      moved.set(key, out);
+    }
+    p.setXYZ(i, out[0], out[1], out[2]);
+  }
+  // Facets: each triangle shaded on its own, like split stone.
+  const geo = withColour(g.toNonIndexed());
+  geo.computeVertexNormals();
+  // Baked light: ambient occlusion at the foot, a lit crown, chipped facets.
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const col = geo.attributes.color;
+  for (let t = 0; t < pos.count; t += 3) {
+    const facet = 0.88 + rnd() * 0.18;
+    for (let j = t; j < t + 3; j++) {
+      const y01 = Math.max(0, Math.min(1, pos.getY(j) / height));
+      const foot = 0.55 + 0.45 * (y01 * y01 * (3 - 2 * y01));
+      // A bright crown: rock reads light against the darker pillars.
+      const top = 1 + 0.3 * Math.max(0, nor.getY(j));
+      // The crack seams, dark against the light crown.
+      const cx = pos.getX(j) / half, cy = pos.getY(j) / height, cz = pos.getZ(j) / half;
+      const seam = cy > 0.08 && crackAt(cx, cy, cz) < 0.075 ? 0.4 : 1;
+      const c = Math.min(1.35, foot * facet * top * seam);
+      col.setXYZ(j, c, c, c * 0.98);
+    }
+  }
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * A soft dark footprint for the floor under a solid square: a rounded
+ * square that fades at its edge. Black, with the shape in alpha.
+ */
+export function contactTexture(size = 64) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = Math.abs((x + 0.5) / size - 0.5) * 2;
+      const v = Math.abs((y + 0.5) / size - 0.5) * 2;
+      const d = (u ** 5 + v ** 5) ** (1 / 5); // a squircle: square, soft corners
+      const a = d >= 1 ? 0 : 1 - Math.max(0, (d - 0.55) / 0.45) ** 1.4;
+      const i = (y * size + x) * 4;
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** A store barrel: bulging staves and two iron hoops, as separate geometries. */
 export function barrel(height, radius) {
   const pts = [];
