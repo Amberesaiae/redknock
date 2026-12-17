@@ -143,3 +143,28 @@ Hosted client settings flipped to mainnet (`gnoland-1`,
 Still to prove live: realm enabled + DayInfo/leaderboard reads, forged
 tape refused on mainnet, and a real run saved through Adena (Amber's
 wallet approval). Flags for Claude: `docs/FLAGS-CLAUDE-20261216.md`.
+
+### Mainnet live — verified 17 December 2026 ~01:28 UTC
+
+GPAS passed all three: engine enabling 2026-12-17T00:27:04Z, board
+00:27:31Z, realm 01:27:46Z. At 01:28 UTC `vm/qpkgmeta_json` realm
+status `live` (height 2335818); gnoweb
+<https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>
+200, renders Day 20804 board with Play link. `DayInfoJSON()` day 20804,
+seed 2456994960, rules 4; `Version()` 4; `PartTicks()` 1200;
+`LeaderboardJSON(20804)` `[]`; `PendingJSON(deployer)` `{}`. Forged
+save refused read-only via `vm/qeval`: `StartRun(20804,"forged",999999)`
+→ tape symbol code 2; empty tape → code 1; `FinishRun()` →
+`redknock: no run to finish`. Deployer balance after all deposits:
+38,754,800ugnot (11.2452 GNOT spent of the 50), sequence 3.
+
+Hosted client flipped and serving mainnet settings from 01:29 UTC
+(gh-pages `5ca5fcb`, only `src/chain/settings.js` changed vs parent):
+<https://amberesaiae.github.io/redknock/> 200, served settings
+`gnoland-1` / `https://rpc.gno.land:443` / realmPath `.../redknock`;
+demo mp4 200.
+
+Still to prove live: a real run saved through Adena on mainnet (short
+run one approval, full run two; wallet needs ~6 GNOT for both) and a
+non-empty leaderboard. DoraHacks Details mainnet lines to be updated
+by Amber/parent browser route.
