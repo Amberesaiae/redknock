@@ -1,9 +1,9 @@
 // settings.js is the one place the client learns which chain to talk to
 // (05-client.md 5.5): testnet and mainnet differ by these lines only.
 //
-// It ships filled for the Onyx testnet v1 deployment of 16 December 2026
+// It ships filled for the mainnet deployment of 16 December 2026
 // (docs/deploy-record-20261216.md): live-connected to the two-part-save
-// realm at .../redknock/v1, so saving a run talks to the deployed realm. Offline is still a complete way to play — clear
+// realm at .../redknock, so saving a run talks to the deployed realm. Offline is still a complete way to play — clear
 // the OWNER-FILL values and runs are played, checked by replay and kept
 // on this device, with no network call at all. Nothing here invents a
 // namespace, an address or an RPC URL: while any required value is empty
@@ -13,11 +13,11 @@
 export const settings = Object.freeze({
   // ---- OWNER-FILL: the deploy decision (decision 0007) ----
   /** "offline", or a name shown in the UI such as "testnet". */
-  network: "testnet",
+  network: "mainnet",
   /** JSON-RPC address of a Gno node, e.g. "https://rpc.<network>.gno.land". Empty = offline. */
-  rpc: "https://rpc.onyx.testnets.gno.land:443",
+  rpc: "https://rpc.gno.land:443",
   /** Chain id the wallet must be on, e.g. "test11" or "gnoland1". Empty = offline. */
-  chainId: "onyx-1",
+  chainId: "gnoland-1",
   /**
    * The namespace the deployer controls: a registered name or their g1…
    * address (decision 0007). Empty = not configured. Never guessed.
@@ -27,7 +27,7 @@ export const settings = Object.freeze({
    * Full realm path, e.g. "gno.land/r/<namespace>/redknock". Leave empty to
    * derive it from `namespace`; set it only if the deployed path differs.
    */
-  realmPath: "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1",
+  realmPath: "gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock",
   /**
    * Where this client is served, e.g. "https://<host>/". The realm's Render
    * page carries its own copy (`clientURL` in render.gno); this one is not
