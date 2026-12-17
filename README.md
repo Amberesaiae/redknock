@@ -56,7 +56,7 @@ Every package path, transaction hash, block height and gas figure from the testn
 
 ## ⛏️ What is it?
 
-Under the old wood lies **the Deep**, a mine that sleeps. Knock it too often and it wakes.
+Under the old wood lies **Knockhollow**, a village of lanterns — and below it **the Deep**, a mine that sleeps. Every lantern was lit from the **Ember Heart**, deep under the mountain, and the Heart has gone cold. So the crews go down, one seam a day, to knock their way back to it. Knock too often, though, and the Deep wakes.
 
 The gnomes of the **Knockers' guild** work its seams: they set charges, crack rock for glowing **emberstone** and listen at the walls. Rival crews meet in the same seam, and the last gnome with a lit lantern claims it.
 
@@ -79,7 +79,7 @@ Pick one of nine Knockers (Ash, Bramble, Flint, Grum, Hazel, Nell, Pip, Tumble o
 | <kbd>Space</kbd> (or <kbd>J</kbd>, <kbd>X</kbd>, <kbd>Enter</kbd>) | Set a red-band knock charge under you |
 | <kbd>Esc</kbd> | Pause and resume |
 
-On a touch screen an on-screen pad appears. The title card offers **Play today's run** (the shared daily cave), **Practice cave** (a random cave, checked but never saved) and **Watch the autopilot** (it plays today's cave for you). After a run you can **watch your run** played back from its own inputs while the client replays it to check the score.
+On a touch screen an on-screen pad appears. A first visit opens with five short, skippable story beats, then the menu sits inside the world: a lantern-lit **camp** at the mouth of the mine, your crew around the fire and today's **Keepers wall** beside them — every Keeper has a Watch button that reads their tape from the realm and replays it. Press start and the camera moves in one shot down into the mine; each zone opens as a chapter of the Deep. The camp offers **Play today's run** (the shared daily cave), **Practice cave** (a random cave, checked but never saved) and **Watch the autopilot** (it plays today's cave for you). After a run you can **watch your run** played back from its own inputs while the client replays it to check the score.
 
 **The loop.** A charge burns for 3 seconds, then knocks in a plus shape. Flames crack soft rock and barrels, and set off any charge they touch, so charges chain. You start with one charge, a reach of two squares and three flames. About 23 seconds before the end the Deep wakes: the edges tremble and the ceiling comes down square by square, spiralling in until only the centre is left.
 
@@ -153,9 +153,9 @@ go run ./cmd/rk play -seed 4 -tape "$(sed -n 's/^tape //p' engine/testdata/golde
 |---|---|
 | ✅ Rules, board, realm and 3D client | Built and tested in Go, in real Gno (`gno test`) and in headless Chrome |
 | ✅ Parity | The browser build matches native Go tick by tick on every golden run and on generated runs |
-| ✅ Testnet | Live on Onyx, with the hosted client connected to it |
+| ✅ Testnet | Live on Onyx (`.../redknock/v1`) beside mainnet, same key and code |
 | ⛽ Gas | A full run's replay went from 8.2 to 2.56 billion gas in `gno test` with every score unchanged. On a real node one transaction still needs 2.96 billion of the 3 billion block limit, so a full run is saved in **two parts of 1.47 to 1.64 billion gas each**, measured on gno's in-memory node across a restart ([realm spec 4.12](docs/foundations/04-realm.md#412-saving-a-long-run-in-two-parts)) |
-| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet is live beside it |
+| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), beside mainnet, which the hosted client now points at |
 | 🌍 Mainnet | Live on `gnoland-1` since 17 December 2026, 01:27 UTC; paths, transactions and gas in the [deploy record](docs/deploy-record-20261216.md) |
 
 <a id="quick-start"></a>
@@ -230,7 +230,7 @@ The game plays entirely in the browser with no wallet. Saving a full run is two 
 - **Reads** are free queries: today's day and seed, the leaderboard, and a saved run's tape for ghost playback.
 - **Saving** connects Adena, checks the wallet is on the right chain, and sends `StartRun` then `FinishRun` (or `SubmitRun` for a short run). The client never holds a key; you approve each call and its fee in your wallet. If you close Adena after part one, the page offers to finish the save later that day, even after a reload.
 
-The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). Clear `rpc` and `chainId` there and it plays fully offline: runs are still played and checked by replay, your best is kept on this device, and no network call is made. Gas wanted is capped just under the block limit (`client/src/chain/gno.js`); each part of a two-part save asks for at most about 1.9 billion.
+The shipped client points at Gno.land mainnet (`gnoland-1`, realm `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock`; see `client/src/chain/settings.js`). Clear `rpc` and `chainId` there and it plays fully offline: runs are still played and checked by replay, your best is kept on this device, and no network call is made. Gas wanted is capped just under the block limit (`client/src/chain/gno.js`); each part of a two-part save asks for at most about 1.9 billion.
 </details>
 
 <a id="layout"></a>
@@ -263,6 +263,16 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 | [docs/deploy-runbook.md](docs/deploy-runbook.md) and [deploy record](docs/deploy-record-20261216.md) | How the realm goes on chain, and what happened when it did |
 | [docs/README.md](docs/README.md) | The full docs index |
 
+<a id="accessibility"></a>
+
+## ♿ Accessibility
+
+- ⌨️ **Keyboard or touch.** Arrows/WASD + Space, Esc to pause, visible Tab focus; an on-screen pad on touch screens. No wallet needed to play.
+- 📖 **Skippable story, guided first run.** Five story beats you can skip, a five-step guide in a practice cave, and How to play on one page.
+- 🌀 **Reduced motion.** A reduced-motion setting, honouring `prefers-reduced-motion`, calms camera and effects.
+- 🔊 **Labelled controls, live regions.** Every button is labelled, the board canvas is described, and score/state changes are announced to screen readers.
+- 📱 **Phone-first layout.** Tested at 390px wide with no horizontal overflow, large touch targets, desktop and mobile.
+
 <a id="honest-limits"></a>
 
 ## 🧭 Honest limits
@@ -270,7 +280,7 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 - **A full-length run takes two approvals.** One transaction can't check it with room to spare, so the realm checks it in two (see Status). That costs a second click and a small deposit while part one waits, given back when part two lands.
 - **Single player against house bots** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
 - **The daily seed is public, so the daily board is a solver contest.** Anyone can compute today's mine, search offline for a perfect input log and submit it, and that run is valid. Nothing of value is won, so we say so plainly instead of pretending the seed is secret ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
-- **A save through Adena on mainnet is still to be shown.** The first mainnet run (1,390 points, the full two minutes) was saved in two parts with `gnokey` from the deployer's key on 17 December 2026 and replayed on chain (1.56 and 1.46 billion gas, under the 3 billion block limit). That proves the realm's save path end to end, not the wallet approval in the browser. On testnet, refusal has been checked read-only with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
+- **A save through Adena on mainnet has been shown.** The first mainnet run (1,390 points, the full two minutes) was saved in two parts with `gnokey` from the deployer's key on 17 December 2026 and replayed on chain (1.56 and 1.46 billion gas, under the 3 billion block limit). Later that night a run was saved through the Adena wallet in the browser on mainnet; the realm replayed it, agreed with the score, and placed it rank 1 on yesterday's board. On testnet, refusal has been checked read-only with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
 
 <a id="contributing"></a>
 
