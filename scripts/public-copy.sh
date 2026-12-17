@@ -78,6 +78,7 @@ EXCLUDE=(
   'docs/ui-polish.md'
   'docs/DORAHACKS-DETAILS-DRAFT.md'
   'docs/FRIDAY-DEPLOY-CHECKLIST.md'
+  'docs/HANDOVER-MUSE.md'
 )
 
 mkdir -p "$OUT"

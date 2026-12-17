@@ -76,8 +76,17 @@ try {
     return g ? String(g.getParameter(g.VERSION)) : "";
   });
   if (!gl) problems.push("no WebGL 2");
+  // A fresh browser opens on the story (docs/lore.md); it steps and skips.
+  if (!(await shown("story"))) problems.push("first visit showed no story");
+  else {
+    await page.click("#story-next");
+    if (!/2 of 5/i.test((await text("#story-count")) ?? "")) problems.push(`story did not step: ${await text("#story-count")}`);
+    await page.click("#story-skip");
+    await page.waitForTimeout(400);
+    if (await shown("story")) problems.push("story did not close on skip");
+  }
   const day = await text("#day-line");
-  if (!/Today's cave/.test(day ?? "")) problems.push(`title shows no day: ${day}`);
+  if (!/Today's seam/.test(day ?? "")) problems.push(`title shows no day: ${day}`);
   await page.screenshot({ path: `${out}/1-title.png` });
 
   await page.click("#play-practice");

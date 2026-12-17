@@ -7,6 +7,7 @@
 const SETTINGS = "redknock.settings.v1";
 const BESTS = "redknock.best.v1";
 const GUIDE = "redknock.guide.v1";
+const STORY = "redknock.story.v1";
 const KEEP_DAYS = 30;
 
 /** @typedef {{volume:number, muted:boolean, reduceMotion:boolean, quality:"high"|"low", pick:string}} Settings */
@@ -98,6 +99,17 @@ export function markGuide(store, seen) {
       // Blocked storage: the guide shows again next time anyway.
     }
   }
+}
+
+/** True once the opening story has been seen or skipped (docs/lore.md). @param {Storage|undefined} store */
+export function storySeen(store) {
+  const raw = read(store, STORY);
+  return !!raw && typeof raw === "object" && raw.seen === true;
+}
+
+/** @param {Storage|undefined} store */
+export function markStory(store) {
+  write(store, STORY, { seen: true });
 }
 
 function read(store, key) {

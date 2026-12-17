@@ -1,0 +1,151 @@
+/* story.css: the opening story (docs/lore.md, client/src/ui/story.js).
+   Five beats over the live cave: the picture on the left, the words on the
+   right, the cave behind tinted to each beat's mood and drifting slowly
+   closer. Phones stack the picture over the words. */
+
+#story.overlay { z-index: 40; padding: 0; background: none; align-items: stretch; justify-content: stretch; }
+.story-shade {
+  position: absolute; inset: 0; pointer-events: none; transition: background 900ms var(--ease-out);
+  background:
+    radial-gradient(55% 60% at 30% 45%, var(--story-tint, transparent), transparent 70%),
+    linear-gradient(90deg, rgb(8 6 4 / 0.55), rgb(8 6 4 / 0.78) 50%, rgb(8 6 4 / 0.9)),
+    linear-gradient(0deg, rgb(8 6 4 / 0.85), transparent 45%);
+}
+#story[data-mood="warm"] { --story-tint: rgb(255 150 60 / 0.28); --story-ink: var(--lantern); }
+#story[data-mood="cold"] { --story-tint: rgb(110 150 210 / 0.26); --story-ink: #A9C6EE; }
+#story[data-mood="red"] { --story-tint: rgb(210 50 40 / 0.26); --story-ink: #F07A62; }
+#story[data-mood="dusk"] { --story-tint: rgb(200 120 60 / 0.2); --story-ink: var(--ore); }
+#story[data-mood="gold"] { --story-tint: rgb(240 190 90 / 0.28); --story-ink: var(--lantern); }
+
+/* The cave behind: drifts closer while the story is told, cooler when
+   the Heart goes cold. Reduced motion keeps it still. */
+#view { transition: transform 14s linear, filter 1.1s var(--ease-out); transform-origin: 50% 45%; }
+body.story-on #view { transform: scale(1.12); filter: brightness(0.85) saturate(0.9); }
+body.story-on:has(#story[data-mood="cold"]) #view { filter: brightness(0.55) saturate(0.2) hue-rotate(160deg); }
+body.story-on:has(#story[data-mood="red"]) #view { filter: brightness(0.7) saturate(1.2); }
+body.story-on:has(#story[data-mood="gold"]) #view { transform: scale(1.04); }
+body.story-on #hud, body.story-on .vignette { opacity: 0; }
+
+.story-frame {
+  position: relative; width: min(1160px, 100%); margin: auto; padding: 48px 56px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: center;
+}
+.story-art { display: grid; place-items: center; min-height: 380px; }
+.story-words { text-align: left; }
+.story-count {
+  font: var(--t-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--story-ink, var(--ore));
+  margin: 0 0 0.9rem; transition: color 600ms;
+}
+.story-head {
+  font: 800 3rem/1 var(--f-display); font-stretch: 85%; letter-spacing: 0.01em; text-transform: uppercase; color: var(--text-1);
+  margin: 0 0 1.1rem; text-wrap: balance; text-shadow: 0 2px 0 rgb(0 0 0 / 0.6), 0 0 30px color-mix(in srgb, var(--story-ink, var(--lantern)) 25%, transparent);
+}
+.story-body { font: 400 1.25rem/1.6 var(--f-body); color: var(--text-1); margin: 0; max-width: 34ch; text-shadow: 0 1px 2px rgb(0 0 0 / 0.9); }
+.story-keys { display: flex; align-items: center; gap: 12px; margin-top: 2rem; flex-wrap: wrap; }
+.story-dots { display: flex; gap: 6px; margin-right: auto; }
+.story-dots i { width: 22px; height: 4px; border-radius: 2px; background: rgb(255 240 210 / 0.18); transition: background 300ms, width 300ms; }
+.story-dots i.on { width: 34px; background: var(--story-ink, var(--lantern)); box-shadow: 0 0 10px var(--story-ink, var(--lantern)); }
+#story-skip { color: var(--text-2); }
+#story-next { min-width: 9rem; }
+
+/* Each beat arrives: the picture rises, the words follow. */
+#story.enter .story-pic { animation: story-pic 700ms var(--ease-out) both; }
+#story.enter .story-count, #story.enter .story-head, #story.enter .story-body { animation: rise 520ms var(--ease-out) both; }
+#story.enter .story-head { animation-delay: 70ms; }
+#story.enter .story-body { animation-delay: 140ms; }
+@keyframes story-pic { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+
+/* ---- The pictures ---- */
+.story-pic { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; max-width: 520px; }
+.story-pic figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.story-pic .face {
+  width: 92px; height: 92px; border-radius: 50%; object-fit: cover;
+  background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--ore) 38%, #3a2c20), #120d09 78%);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.5), 0 0 0 3px color-mix(in srgb, var(--lantern) 35%, transparent), 0 10px 20px rgb(0 0 0 / 0.55);
+}
+.story-pic figcaption { font: var(--t-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); }
+
+/* 1. The guild: nine faces in lantern light, each arriving in turn. */
+.story-pic.guild { max-width: 480px; }
+.story-pic.guild::before {
+  content: ""; position: absolute; inset: -20% -10%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 170 80 / 0.28), transparent);
+}
+.story-pic.guild figure { animation: rise 500ms var(--ease-out) both; }
+.story-pic.guild figure:nth-child(2) { animation-delay: 60ms; } .story-pic.guild figure:nth-child(3) { animation-delay: 120ms; }
+.story-pic.guild figure:nth-child(4) { animation-delay: 180ms; } .story-pic.guild figure:nth-child(5) { animation-delay: 240ms; }
+.story-pic.guild figure:nth-child(6) { animation-delay: 300ms; } .story-pic.guild figure:nth-child(7) { animation-delay: 360ms; }
+.story-pic.guild figure:nth-child(8) { animation-delay: 420ms; } .story-pic.guild figure:nth-child(9) { animation-delay: 480ms; }
+
+/* 2. The Heart: warm, then it goes cold in front of you. */
+.story-pic.heart { width: 340px; height: 340px; }
+.story-pic.heart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.story-pic.heart .warm { animation: heart-beat 1.2s ease-in-out 2 both; }
+.story-pic.heart .cold { opacity: 0; animation: heart-cold 1.8s 1.6s var(--ease-out) forwards; }
+@keyframes heart-beat { 50% { transform: scale(1.04); filter: brightness(1.15); } }
+@keyframes heart-cold { to { opacity: 1; } }
+
+/* 3. The red-band charge, its spark alive. */
+.story-pic.charge { width: 320px; height: 320px; }
+.story-pic.charge::before {
+  content: ""; position: absolute; inset: 10%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(230 70 50 / 0.35), transparent); animation: hero-breathe 2.2s ease-in-out infinite;
+}
+.story-pic.charge img { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 16px 20px rgb(0 0 0 / 0.6)); transform: rotate(-8deg); }
+
+/* 4. Today's four: you first, three rivals in their lantern colours. */
+.story-pic.four { gap: 22px; }
+.story-pic.four .face { width: 112px; height: 112px; }
+.story-pic.four figure:nth-child(1) .face { box-shadow: 0 0 0 3px var(--crew-0, var(--lantern)), 0 0 22px var(--crew-0, var(--lantern)), 0 10px 20px rgb(0 0 0 / 0.55); }
+.story-pic.four figure:nth-child(2) .face { box-shadow: 0 0 0 3px var(--crew-1), 0 10px 20px rgb(0 0 0 / 0.55); }
+.story-pic.four figure:nth-child(3) .face { box-shadow: 0 0 0 3px var(--crew-2), 0 10px 20px rgb(0 0 0 / 0.55); }
+.story-pic.four figure:nth-child(4) .face { box-shadow: 0 0 0 3px var(--crew-3), 0 10px 20px rgb(0 0 0 / 0.55); }
+.story-pic.four figure.you figcaption { color: var(--lantern); }
+.story-pic.four figure.you figcaption::after { content: " (you)"; color: var(--text-2); }
+.story-pic.four figure { animation: rise 500ms var(--ease-out) both; }
+.story-pic.four figure:nth-child(2) { animation-delay: 120ms; } .story-pic.four figure:nth-child(3) { animation-delay: 240ms; } .story-pic.four figure:nth-child(4) { animation-delay: 360ms; }
+
+/* 5. The Keepers' wall: names cut into stone, the last line waiting. */
+.wall {
+  width: min(380px, 100%); padding: 28px 30px 24px; border-radius: 10px; text-align: left;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgb(255 230 180 / 0.16), transparent 60%),
+    var(--speck, none),
+    linear-gradient(170deg, #6d655b, #4a443d 55%, #36312c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.18), inset 0 -10px 20px rgb(0 0 0 / 0.45), 0 0 0 3px #2a2520, 0 0 0 4px color-mix(in srgb, var(--lantern) 30%, transparent), 0 24px 40px rgb(0 0 0 / 0.6);
+}
+.wall-head { font: 800 1.25rem/1 var(--f-display); font-stretch: 85%; letter-spacing: 0.1em; text-transform: uppercase; color: #2b2622; text-shadow: 0 1px 0 rgb(255 255 255 / 0.22), 0 -1px 0 rgb(0 0 0 / 0.5); margin: 0 0 14px; text-align: center; }
+.wall-row { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 9px 2px; border-top: 1px solid rgb(0 0 0 / 0.28); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08); }
+.wall-row b { font: 800 1.25rem/1 var(--f-display); font-stretch: 85%; letter-spacing: 0.06em; text-transform: uppercase; color: #29241f; text-shadow: 0 1px 0 rgb(255 255 255 / 0.25), 0 -1px 0 rgb(0 0 0 / 0.55); }
+.wall-row span { font: var(--t-caption); color: rgb(30 26 22 / 0.8); }
+.wall-row.next b { color: var(--lantern); text-shadow: 0 0 14px color-mix(in srgb, var(--lantern) 60%, transparent), 0 1px 0 rgb(0 0 0 / 0.6); animation: hero-breathe 1.8s ease-in-out infinite; }
+.wall-row.next span { color: var(--lantern); }
+
+/* ---- Phones ---- */
+@media (max-width: 760px) {
+  .story-shade { background: radial-gradient(80% 45% at 50% 28%, var(--story-tint, transparent), transparent 70%), linear-gradient(180deg, rgb(8 6 4 / 0.5), rgb(8 6 4 / 0.92) 52%); }
+  .story-frame { grid-template-columns: 1fr; gap: 18px; padding: 24px 22px 28px; align-content: center; min-height: 100dvh; }
+  .story-art { min-height: 0; }
+  .story-head { font-size: 2rem; margin-bottom: 0.7rem; }
+  .story-body { font-size: 1.0625rem; }
+  .story-keys { margin-top: 1.4rem; }
+  .story-dots { width: 100%; justify-content: center; margin: 0 0 4px; }
+  #story-next { flex: 1; }
+  .story-pic .face { width: 60px; height: 60px; }
+  .story-pic.guild { gap: 8px; max-width: 330px; }
+  .story-pic figcaption { font-size: 0.6875rem; }
+  .story-pic.heart, .story-pic.charge { width: 210px; height: 210px; }
+  .story-pic.four { gap: 12px; }
+  .story-pic.four .face { width: 66px; height: 66px; }
+  .wall { padding: 18px 20px 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view, body.story-on #view { transition: filter 600ms; transform: none; }
+  #story.enter .story-pic, #story.enter .story-count, #story.enter .story-head, #story.enter .story-body,
+  .story-pic.guild figure, .story-pic.four figure, .story-pic.heart .warm, .story-pic.charge::before, .wall-row.next b { animation: none; }
+  .story-pic.heart .cold { animation: heart-cold 600ms 1.2s forwards; }
+}
+
+/* The title waits underneath while the story is told. */
+body.story-on #title, body.story-on #tip { visibility: hidden; }

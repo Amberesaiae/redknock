@@ -44,6 +44,8 @@ The engineering contract. Every file in the code follows these pages.
 
 | Doc | What you'll find |
 |---|---|
+| [lore.md](lore.md) | The story: the Ember Heart gone cold, why the gnomes knock and fight, and how every rule fits the world |
+| [story-plan.md](story-plan.md) | How the story reaches the screen: the one-menu hub, the Keepers wall, zone chapters, the UI study of eight games and the Three.js budget |
 | [character-bible.md](character-bible.md) | The nine Knockers: faces, emotes, customisation and the quality bar |
 | [art-bible.md](art-bible.md) | The natural 3D look: light, palette, readability rules and themes |
 | [concepts/](concepts/README.md) | Six concept images made before any game code, and the character renders in [concepts/characters/](concepts/characters/README.md) |

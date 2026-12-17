@@ -5,7 +5,7 @@
 ### Gnome miners. Red-band knock charges. A living mine. And a chain that checks every run.
 
 [![Play in the browser](https://img.shields.io/badge/play-in%20your%20browser-c0392b?style=for-the-badge)](https://amberesaiae.github.io/redknock/)
-[![Live on Gno.land testnet](https://img.shields.io/badge/testnet-live%20on%20Onyx-1c1c1c?style=for-the-badge)](https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1)
+[![Live on Gno.land mainnet](https://img.shields.io/badge/mainnet-live%20on%20gno.land-1c1c1c?style=for-the-badge)](https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock)
 [![Go](https://img.shields.io/badge/Go-1.24-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![three.js](https://img.shields.io/badge/three.js-0.187-black?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-2e8b57?style=for-the-badge)](LICENSE)
@@ -39,16 +39,16 @@
 | | |
 |---|---|
 | 🎮 **Play it** | <https://amberesaiae.github.io/redknock/>: keyboard or touch, no wallet needed to play |
-| 🏆 **Leaderboard on chain** | <https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1>: the realm's own page on Gno.land's Onyx testnet |
-| ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` on Onyx (chain `onyx-1`) |
-| 🌍 **Mainnet** | <https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>: realm `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` on `gnoland-1`, deployed 16 December 2026 (GPAS enabling) |
+| 🏆 **Leaderboard on chain** | <https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>: the realm's own page on Gno.land mainnet |
+| 🌍 **Mainnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` on chain `gnoland-1`, with packages `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/engine/v0` and `.../board/v0`. The game saves here |
+| ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` on Onyx (chain `onyx-1`), the same key and code |
 | 🎬 **Demo video** | <https://amberesaiae.github.io/redknock/red-knock-live.mp4>: 37 seconds of live play |
 | 🏁 **DoraHacks build** | <https://dorahacks.io/build/54819>: submitted 16 December 2026, 00:53 UTC, under review |
 
-Every package path, transaction hash, block height and gas figure from the testnet deploy is in the [deploy record](docs/deploy-record-20261216.md).
+Every package path, transaction hash, block height and gas figure from the testnet deploy is in the [deploy record](docs/deploy-record-20261216.md). Mainnet was deployed with the same key; its record, checks and the first saved run (1,390 points, replayed on chain) are in the same file.
 
 > [!NOTE]
-> **Live on mainnet.** The hosted client points at the mainnet realm with the two-part save (long runs save in two Adena approvals so replay fits the block gas limit). Testnet v1 remains live on Onyx beside it.
+> **Live on mainnet.** The hosted client points at the mainnet realm with the two-part save (long runs save in two Adena approvals so replay fits the block gas limit). Testnet v1 stays live on Onyx beside it.
 
 ---
 
@@ -155,8 +155,8 @@ go run ./cmd/rk play -seed 4 -tape "$(sed -n 's/^tape //p' engine/testdata/golde
 | ✅ Parity | The browser build matches native Go tick by tick on every golden run and on generated runs |
 | ✅ Testnet | Live on Onyx, with the hosted client connected to it |
 | ⛽ Gas | A full run's replay went from 8.2 to 2.56 billion gas in `gno test` with every score unchanged. On a real node one transaction still needs 2.96 billion of the 3 billion block limit, so a full run is saved in **two parts of 1.47 to 1.64 billion gas each**, measured on gno's in-memory node across a restart ([realm spec 4.12](docs/foundations/04-realm.md#412-saving-a-long-run-in-two-parts)) |
-| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet deployed 16 December 2026 |
-| 🌍 Mainnet | Deployed 16 December 2026 on `gnoland-1`; see deploy record |
+| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet is live beside it |
+| 🌍 Mainnet | Live on `gnoland-1` since 17 December 2026, 01:27 UTC; paths, transactions and gas in the [deploy record](docs/deploy-record-20261216.md) |
 
 <a id="quick-start"></a>
 
@@ -270,8 +270,7 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 - **A full-length run takes two approvals.** One transaction can't check it with room to spare, so the realm checks it in two (see Status). That costs a second click and a small deposit while part one waits, given back when part two lands.
 - **Single player against house bots** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
 - **The daily seed is public, so the daily board is a solver contest.** Anyone can compute today's mine, search offline for a perfect input log and submit it, and that run is valid. Nothing of value is won, so we say so plainly instead of pretending the seed is secret ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
-- **A real run saved through Adena has not been proven live yet.** The two-part save is proven on gno's in-memory node and deployed on testnet (`.../redknock/v1`); a real Adena save against it is still to be proven. On the live realm, refusal has been checked read-only, with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
-- **Mainnet is deployed** (16 December 2026); a real Adena save on mainnet is still to be shown.
+- **A save through Adena on mainnet is still to be shown.** The first mainnet run (1,390 points, the full two minutes) was saved in two parts with `gnokey` from the deployer's key on 17 December 2026 and replayed on chain (1.56 and 1.46 billion gas, under the 3 billion block limit). That proves the realm's save path end to end, not the wallet approval in the browser. On testnet, refusal has been checked read-only with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
 
 <a id="contributing"></a>
 

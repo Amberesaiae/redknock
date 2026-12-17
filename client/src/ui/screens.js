@@ -410,6 +410,8 @@ export function castPicker(root, cast, picked, onPick) {
     b.type = "button";
     b.setAttribute("role", "radio");
     b.dataset.id = c.id;
+    b.dataset.tipHead = c.name;
+    b.dataset.tip = c.title.charAt(0).toUpperCase() + c.title.slice(1);
     const sw = portrait(doc, c);
     const who = doc.createElement("span");
     who.className = "who";

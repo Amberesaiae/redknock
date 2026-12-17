@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultSettings, loadSettings, saveSettings, loadBests, recordBest, clock, points, shortAddress, guideSeen, markGuide } from "../src/ui/prefs.js";
+import { defaultSettings, loadSettings, saveSettings, loadBests, recordBest, clock, points, shortAddress, guideSeen, markGuide, storySeen, markStory } from "../src/ui/prefs.js";
 
 class Mem {
   constructor() {
@@ -74,4 +74,14 @@ test("the first-run guide is shown once, and storage junk shows it again", () =>
   }
   assert.equal(guideSeen(undefined), false);
   markGuide(undefined, true); // no storage: nothing thrown
+});
+
+test("the opening story is shown once, and storage junk shows it again", () => {
+  const st = new Mem();
+  assert.equal(storySeen(st), false);
+  markStory(st);
+  assert.equal(storySeen(st), true);
+  st.setItem("redknock.story.v1", "nonsense");
+  assert.equal(storySeen(st), false);
+  assert.equal(storySeen(undefined), false);
 });

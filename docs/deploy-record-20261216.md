@@ -1,8 +1,10 @@
 # Deploy record — 16 December 2026
 
-Red Knock is live on the Gno.land **Onyx testnet**, deployed to
-**mainnet (`gnoland-1`) on 16 December 2026**, and submitted to the
-Gnome Tavern hackathon. Entries close **18 December 2026, 01:00 UTC**.
+Red Knock is live on Gno.land **mainnet** (`gnoland-1`, since 17 December
+2026, 01:27 UTC) and on the **Onyx testnet**, and submitted to the Gnome
+Tavern hackathon. Entries close **18 December 2026, 01:00 UTC**. The
+mainnet deploy, its checks and the first saved run are in the last
+sections below.
 
 ## Live links
 
@@ -71,10 +73,7 @@ wallet; only saving a run talks to the chain.
 - **Testnet: live.** Realm, packages, hosted client and leaderboard all
   verified on chain.
 - **Submission: under review** for Gnome Tavern screening.
-- **Mainnet: pending.** Same key, same packages, chain `gnoland-1`;
-  deploy and add the mainnet gnoweb link at the top of the Build Details
-  before 18 December 2026, 01:00 UTC. Mainnet is required for judging
-  and prizes.
+- **Mainnet: live.** See the mainnet sections at the end of this record.
 
 ## Testnet v1 (two-part save) — deployed 16 December 2026 ~11:00 UTC
 
@@ -142,7 +141,7 @@ Hosted client settings flipped to mainnet (`gnoland-1`,
 
 Still to prove live: realm enabled + DayInfo/leaderboard reads, forged
 tape refused on mainnet, and a real run saved through Adena (Amber's
-wallet approval). Flags for Claude: `docs/FLAGS-CLAUDE-20261216.md`.
+wallet approval). 
 
 ### Mainnet live — verified 17 December 2026 ~01:28 UTC
 

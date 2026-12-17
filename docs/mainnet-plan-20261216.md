@@ -1,5 +1,11 @@
 # Mainnet plan: 16 December 2026, later today
 
+> **Done, 17 December 2026.** Engine, board and realm are live on
+> `gnoland-1` at the v0 paths below, deployed with the testnet key, and the
+> realm page shows a full run of 1,390 points replayed on chain. The game's
+> `settings.js` on `main` now points at mainnet. Republishing the hosted game
+> and the public repo from `main` is the step left. This plan is kept as the record.
+
 This is the plan for putting Red Knock on Gno.land mainnet (`gnoland-1`) and
 pointing the hosted game at it. Judges treat the mainnet deploy as the
 final version. Entries close **18 December 2026, 01:00 UTC**.

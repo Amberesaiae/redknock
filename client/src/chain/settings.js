@@ -1,9 +1,11 @@
 // settings.js is the one place the client learns which chain to talk to
 // (05-client.md 5.5): testnet and mainnet differ by these lines only.
 //
-// It ships filled for the mainnet deployment of 16 December 2026
-// (docs/deploy-record-20261216.md): live-connected to the two-part-save
-// realm at .../redknock, so saving a run talks to the deployed realm. Offline is still a complete way to play — clear
+// It ships filled for the Gno.land mainnet deployment of 17 December 2026
+// (gnoland-1, docs/deploy-record-20261216.md): live-connected to the
+// two-part-save realm at gno.land/r/<deployer>/redknock, so saving a run
+// talks to the deployed mainnet realm. The Onyx testnet copy stays live at
+// .../redknock/v1 on onyx-1. Offline is still a complete way to play — clear
 // the OWNER-FILL values and runs are played, checked by replay and kept
 // on this device, with no network call at all. Nothing here invents a
 // namespace, an address or an RPC URL: while any required value is empty

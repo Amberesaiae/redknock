@@ -4,9 +4,9 @@ Paste-ready. Each heading below is a field on the DoraHacks build form.
 Text in [square brackets] is a note for you, not for the form.
 
 [Before you paste
-- Fill the two mainnet lines at the very top of Details after the mainnet
-  deploy. Judges treat the mainnet deploy as the final version. Deadline
-  18 Dec 2026, 01:00 UTC.
+- The two mainnet lines at the very top of Details are filled: mainnet
+  was deployed on 17 Dec 2026. Judges treat the mainnet deploy as the
+  final version. Deadline 18 Dec 2026, 01:00 UTC.
 - DoraHacks joins single line breaks into one paragraph, so every link line
   starts with a bold label and ends with a blank line.
 - Gallery, in this order (in the repo: docs/screenshots and docs/dorahacks/gallery): autopilot-run.gif,
@@ -26,11 +26,13 @@ A two-minute daily dig where rival gnome crews trade knock charges, and a Gno re
 
 ## Details
 
-Mainnet deployment link: [https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock]
+Mainnet deployment link: https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock
 
-Mainnet realm or package path: [gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock]
+Mainnet realm or package path: gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock
 
 **Play now:** https://amberesaiae.github.io/redknock/ (keyboard or touch, no wallet needed to play)
+
+**Leaderboard on mainnet:** https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock
 
 **Testnet realm (live):** https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1
 
@@ -71,7 +73,7 @@ Most on-chain games ask the chain to store a score someone typed in. Red Knock a
 Replaying two minutes of real-time play, with three thinking bots, inside a smart contract is the hard part.
 
 - **Gas, measured and cut.** We built a line-level gas profiler for the Gno VM. With it, the heaviest full replay went from 8.2 to 2.56 billion gas, with every score unchanged.
-- **A long run is checked in two transactions.** On a real gno.land node one transaction still needs 2.96 billion of the 3 billion block limit. That's too close, so a long run is saved in two parts. `StartRun` checks the whole tape, replays the first minute and keeps the engine state as compact, checksummed text. `FinishRun` replays the rest from that state and records the run. Each part costs 1.47 to 1.64 billion gas on gno's in-memory node, about half the limit, and part two still works after a node restart.
+- **A long run is checked in two transactions.** On a real gno.land node one transaction still needs 2.96 billion of the 3 billion block limit. That's too close, so a long run is saved in two parts. `StartRun` checks the whole tape, replays the first minute and keeps the engine state as compact, checksummed text. `FinishRun` replays the rest from that state and records the run. Each part costs 1.47 to 1.64 billion gas on gno's in-memory node, about half the limit, and part two still works after a node restart. On mainnet the first full run took 1.56 and 1.46 billion.
 - **Safe between the halves.** Part two takes only your address, so it can only finish your own part one. A changed tape or damaged state is refused. Waiting runs expire with their day, at most 256 can wait at once, and you can cancel yours. Rules and scores are identical to a one-call save.
 - **Saving in the browser.** A run of a minute or less saves with one Adena approval. A longer run takes two, labelled "part 1 of 2" and "part 2 of 2", each with its fee shown first. If you close the wallet in between, the page offers to finish the save later that day, even after a reload.
 
@@ -85,7 +87,8 @@ Replaying two minutes of real-time play, with three thinking bots, inside a smar
 
 ### Live today
 
-- **Testnet:** the engine, board and realm `v1`, with the two-part save, have been live on Onyx (`onyx-1`) since 16 December 2026. The hosted game reads the day, seed and leaderboard from that realm.
+- **Mainnet:** the engine, board and realm have been live on Gno.land mainnet (`gnoland-1`) since 17 December 2026, deployed with the same key as testnet. The hosted game reads the day, seed and leaderboard from that realm and saves runs to it. The first full two-minute run (1,390 points) is already on its leaderboard, saved in two transactions and replayed on chain.
+- **Testnet:** the same engine, board and realm, as `v1`, have been live on Onyx (`onyx-1`) since 16 December 2026.
 - **Refusals, checked live:** malformed tapes are refused by `StartRun`, `FinishRun` and `SubmitRun` on the deployed realm. Forged scores are refused in the realm's own Gno tests.
 - **Deploy record:** every package path, transaction, block height and gas figure is in the repo's deploy record.
 
@@ -93,7 +96,7 @@ Replaying two minutes of real-time play, with three thinking bots, inside a smar
 
 - Single player against house crews for this entry. The rivals are run by the rules package itself, so the realm replays the same brains. Live multiplayer is designed but not built.
 - The daily seed is public, so anyone can search offline for a perfect run and submit it. Nothing of value is won, and we say so rather than pretend the seed is secret.
-- [Remove this line once it's done:] A real run saved through Adena on chain is still to be shown.
+- The first mainnet run was saved with `gnokey` from the deployer's key, which proves the realm's save path end to end. A save through Adena in the browser on mainnet is still to be shown.
 
 ### What's next
 
@@ -110,6 +113,7 @@ Original world, characters, art, sound and code. three.js 0.187 is vendored unde
 - GitHub: https://github.com/Amberesaiae/redknock
 - Website or demo: https://amberesaiae.github.io/redknock/
 - Video: https://amberesaiae.github.io/redknock/red-knock-live.mp4
+- Mainnet realm: https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock
 - Testnet realm: https://onyx.testnets.gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1
 
 ## Tags
