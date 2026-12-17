@@ -9,9 +9,10 @@ Text in [square brackets] is a note for you, not for the form.
   final version. Deadline 18 Dec 2026, 01:00 UTC.
 - DoraHacks joins single line breaks into one paragraph, so every link line
   starts with a bold label and ends with a blank line.
-- Gallery, in this order (in the repo: docs/screenshots and docs/dorahacks/gallery): autopilot-run.gif,
-  clarity-gnomes-closeup.png, first-run-guide.png, mine.jpg, knock.jpg, title.jpg,
-  how-to-play.png, clarity-before-after-desktop.png, hud-before-after-desktop.png.
+- Gallery, in this order (in the repo: docs/screenshots and docs/dorahacks/gallery): camp-hub.jpg,
+  autopilot-run.gif, chapter-card.jpg, move-into-mine.jpg, story-opening.jpg,
+  clarity-gnomes-closeup.png, knock.jpg, camp-hub-phone.jpg, first-run-guide.png,
+  how-to-play.png.
 - There are no tracks in this hackathon, so there is no track field.]
 
 ---
@@ -44,9 +45,17 @@ Mainnet realm or package path: gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsr
 
 Red Knock is a real-time 3D arena game whose referee is a Gno realm. Everyone digs the same cave each day. When you save a run, you send only your inputs. The realm plays the whole two minutes again with the same rules package, three rival crews included, and records your score only if its replay lands on the same number. A forged score is never stored.
 
+### The story, and where the chain sits in it
+
+Under the old wood lies Knockhollow, a village of lanterns. Every lantern was lit from the Ember Heart, deep below the mountain, and the Heart has gone cold. The gnome crews go down into the Deep to knock their way to it, one seam a day. The last gnome still lit at the end of a run claims the seam, and across the day the best score becomes the Keeper, whose name is carved into the mountain.
+
+The chain is written into that story rather than bolted on. The mountain sets today's seam: that is the daily seed every player shares. The tally-keepers replay every knock before they believe a score: that is the realm replaying your inputs. And the Keepers carved into the mountain are the realm's top ten for the day, read live from mainnet.
+
+A first visit opens with five short story beats you can skip. After that, the game has one menu, and it sits inside the world: a lantern-lit camp at the mouth of the mine, with your crew busy around a fire and today's Keepers wall beside them. Each Keeper on the wall has a Watch button that reads that run's tape from the realm and plays it back on this page's rules. Press Start and the camera moves in one continuous shot down into the mine. Each of the five zones opens as a chapter of the Deep, with a line from the gnome who knows it best.
+
 ### The game
 
-Under the old wood lies the Deep, a mine that wakes when it's knocked too often. You pick one of nine gnome Knockers and drop into a 13 by 11 cave with three rival crews. Set red-band charges, crack rock for glowing emberstone, chain your charges into the rivals' and stay out of the flames.
+You pick one of nine gnome Knockers and drop into a 13 by 11 cave with three rival crews. Set red-band charges, crack rock for glowing emberstone, chain your charges into the rivals' and stay out of the flames.
 
 Nobody dies in the Deep. A gnome caught by a knock is knocked silly and loses one of the three flames in their lantern. In the last twenty seconds the cave-in closes in from the edge, with a glow on the floor showing where it isn't safe.
 
@@ -83,7 +92,7 @@ Replaying two minutes of real-time play, with three thinking bots, inside a smar
 - 14 golden runs replay to the same score and state hash in Go, in Gno and in the browser. 60 generated runs are checked tick by tick against the WebAssembly build.
 - The two-part check equals a full replay at many split points on every golden run, and the saved state round-trips at every tick.
 - The realm runs real `gno test` and file tests, including every two-part case: same result as one call, no part two without part one, forged score refused at the finish, replacement, cancel, expiry and the cap.
-- The client has 151 unit tests and a headless browser smoke test. One script, `scripts/check.sh`, runs it all.
+- The client has 159 unit tests and a headless browser smoke test. One script, `scripts/check.sh`, runs it all.
 
 ### Live today
 
@@ -100,7 +109,7 @@ Replaying two minutes of real-time play, with three thinking bots, inside a smar
 
 ### What's next
 
-1. Ghost races against any run on the leaderboard, replayed from its stored tape.
+1. Race a Keeper's ghost: their stored run replayed alongside yours, in the same cave. Watching a Keeper's run from its tape already works.
 2. Live multiplayer crews, with the realm still the referee.
 3. Seasonal caves and gnome tempers stored on chain that the house crews play by.
 
@@ -125,7 +134,10 @@ Gaming, Gno.land, On-chain verification, WebAssembly, 3D
 [A new demo video, about 90 seconds, would lift the docs and demo score the
 most. The strongest entries we looked at have a narrated walkthrough of one
 to two and a half minutes. Shot list:
-1. 0:00 Title screen with a tip showing, pick a gnome, two steps of the first-run guide, the cave with "connected to testnet".
+1. 0:00 First visit: two story beats (the Ember Heart gone cold), then the
+   camp with the crew at the fire and today's Keepers wall read from mainnet.
+   Press Watch on a Keeper for three seconds, then Start: the camera moves
+   down into the mine and the chapter card opens the zone.
 2. 0:10 Twenty seconds of play: a chain of charges, kit pickup note, a rival
    knocked silly, the cave-in glow.
 3. 0:35 Run ends. Save: Adena "part 1 of 2", approve; "part 2 of 2", approve.
