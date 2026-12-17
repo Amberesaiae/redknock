@@ -186,3 +186,20 @@ so this proves the realm save path end to end, not the Adena UI approval.
   gnoweb renders Day 20804 Top 10 with the entry (1390, 2:00).
 - Total cost 4,758,000ugnot (fees + storage); balance 33,996,800ugnot,
   sequence 5.
+
+### Adena wallet save — 17 December 2026 ~01:52 UTC
+
+Amber's Adena account `g1862um8gfzwdp9646s7mtp4jdc7lkpjncav3r5k` was
+funded with 8 GNOT (8,000,000ugnot) from the deployer on `gnoland-1`:
+tx `H9zZBLxCmjpPJTsHfRVY+lruyNzej1EERZV6AXTtFN8=`, height 2337998,
+gas used 1,238,255; recipient balance verified 8,000,000ugnot, deployer
+25,896,800ugnot after.
+
+The pending run (score 80) was then saved through the hosted client and
+the Adena wallet UI on mainnet. The client priced the save at about
+1.89 GNOT (1,886,002,782 gas estimate) before approval; Amber approved
+in Adena and the page confirmed: "Saved — rank 1 on yesterday's board.
+The realm replayed your run and agreed with the score." Today's board
+at the same check showed the 1,390-point run at rank 1. This closes
+the wallet-path proof: realm save path (gnokey, 1,390) and Adena UI
+approval (rank 1) are both shown live on mainnet.

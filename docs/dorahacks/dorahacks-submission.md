@@ -105,7 +105,7 @@ Replaying two minutes of real-time play, with three thinking bots, inside a smar
 
 - Single player against house crews for this entry. The rivals are run by the rules package itself, so the realm replays the same brains. Live multiplayer is designed but not built.
 - The daily seed is public, so anyone can search offline for a perfect run and submit it. Nothing of value is won, and we say so rather than pretend the seed is secret.
-- The first mainnet run was saved with `gnokey` from the deployer's key, which proves the realm's save path end to end. A save through Adena in the browser on mainnet is still to be shown.
+- The first mainnet run (1,390 points, the full two minutes) was saved with `gnokey` from the deployer's key, which proves the realm's save path end to end. A run has also been saved through the Adena wallet in the browser on mainnet: the realm replayed it, agreed with the score, and placed it rank 1 on yesterday's board (17 December 2026).
 
 ### What's next
 
