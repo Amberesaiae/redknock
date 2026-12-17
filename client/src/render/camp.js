@@ -193,7 +193,7 @@ export class Camp {
     const shade = () => new THREE.Color().setHSL(0.065 + rnd() * 0.025, 0.28, 0.24 + rnd() * 0.1); // warm worn stone, like the concept's floor
     for (let x = -4.5; x <= 6.5; x += 0.5) {
       for (let z = -2.2; z <= 3.6; z += 0.5) {
-        if (rnd() < 0.14) continue;
+        if (rnd() < 0.06) continue;
         const w = 0.33 + rnd() * 0.05; // rock(1) is 1 across: these are ~0.66, packed tight on a 0.5 grid
         const d = 0.32 + rnd() * 0.05;
         const ox = (Math.round(z * 2) % 2) * 0.25; // running bond
@@ -201,7 +201,7 @@ export class Camp {
       }
     }
     g.add(instanced(this.geo(smooth(rock(1, 0xc0, 2, 0.16))), stoneM, flags));
-    const earthM = this.mat(new THREE.MeshStandardMaterial({ color: 0x3a2716, roughness: 1 }));
+    const earthM = this.mat(new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 })); // close to the stones: the gaps read as packed earth, not holes
     const shelfMesh = new THREE.Mesh(this.geo(roundedBox(11.8, 4.4, 6.8, 0.3, 2)), earthM);
     shelfMesh.position.set(1, -2.25, 0.6);
     g.add(shelfMesh);
@@ -213,6 +213,17 @@ export class Camp {
       for (const [y, z, k] of [[-0.95, 3.95, 1.1], [-2.3, 4.1, 1.6], [-3.8, 4.3, 1.9]]) {
         const sz = k * (0.8 + rnd() * 0.5);
         cliff.push([M(x, y + (rnd() - 0.5) * 0.4, z + (rnd() - 0.5) * 0.3, sz, sz * (0.8 + rnd() * 0.4), sz * 0.8, rnd() * 6), new THREE.Color().setHSL(0.07, 0.1, 0.1 + rnd() * 0.06)]);
+      }
+    }
+    // The ledge's two ends: rocks banked up and down each side, so from the
+    // air the camp reads as a shelf of the mountain, not a box (seen in the
+    // move's screenshots, 17 Dec).
+    for (const [ex, dir] of [[-5.05, -1], [7.0, 1]]) {
+      for (let z = -2.6; z <= 4.2; z += 0.75) {
+        for (const [y, k, out] of [[0.15, 0.9, 0], [-1.2, 1.3, 0.35], [-2.8, 1.7, 0.7]]) {
+          const sz = k * (0.8 + rnd() * 0.45);
+          cliff.push([M(ex + dir * (out + rnd() * 0.25), y + (rnd() - 0.5) * 0.35, z + (rnd() - 0.5) * 0.3, sz * 0.85, sz * (0.75 + rnd() * 0.4), sz, rnd() * 6), new THREE.Color().setHSL(0.07, 0.11, 0.11 + rnd() * 0.07)]);
+        }
       }
     }
 
