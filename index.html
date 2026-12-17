@@ -98,19 +98,31 @@
         <nav class="actions secondary links" aria-label="More">
           <button id="open-how" data-tip="The rules on one card, and a short guided tour.">How to play</button>
           <button id="open-story" data-tip="Why the Knockers go down, told again from the start.">The story</button>
-          <button id="open-board" data-tip="The Keepers wall: today's best runs. The tally-keepers replay each one on Gno.land before it is carved.">Leaderboard</button>
           <button id="open-settings" data-tip="Sound, motion and picture quality.">Settings</button>
         </nav>
         <p id="foot" class="foot muted"></p>
       </div>
       <section class="title-hero" aria-labelledby="pick-heading">
         <h2 id="pick-heading" class="pick-heading">Who goes down today?</h2>
-        <div class="hero-stage" aria-hidden="true"><div class="hero-glow"></div><img id="hero-img" class="hero-img" alt=""><div class="hero-plinth"></div></div>
         <div class="hero-words" aria-live="polite">
           <p class="hero-name"><b id="hero-name">Bramble</b> <span id="hero-role">the apprentice</span></p>
           <p id="hero-why" class="hero-why"></p>
         </div>
         <div id="cast" class="cast" role="radiogroup" aria-label="Your Knocker"></div>
+      </section>
+      <section id="keepers" class="keepers" aria-labelledby="keepers-heading">
+        <div class="keepers-head">
+          <h2 id="keepers-heading" class="keepers-title" data-tip-head="The Keepers wall" data-tip="The best runs of the day, carved into the mountain. The tally-keepers on Gno.land replay every run before its name goes up.">The Keepers wall</h2>
+          <div class="keepers-tabs" role="tablist" aria-label="Which day">
+            <button type="button" role="tab" id="keepers-today" aria-selected="true">Today</button>
+            <button type="button" role="tab" id="keepers-yday" aria-selected="false">Yesterday</button>
+          </div>
+        </div>
+        <p id="keepers-sub" class="keepers-sub">Carved into the mountain today</p>
+        <ol id="keepers-list" class="keepers-list" aria-live="polite"></ol>
+        <p id="keepers-note" class="keepers-note" hidden></p>
+        <p id="keepers-you" class="keepers-you" hidden></p>
+        <button type="button" id="open-board" class="keepers-all" data-tip="Every run carved today, with each one's time.">See the whole wall</button>
       </section>
     </div>
   </div>
