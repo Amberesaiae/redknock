@@ -87,12 +87,17 @@ try {
   }
   const day = await text("#day-line");
   if (!/Today's seam/.test(day ?? "")) problems.push(`title shows no day: ${day}`);
+  // The hub keeps the Keepers wall up front: a heading and a line either way,
+  // names from the realm or a plain note when it cannot be read.
+  if (!(await page.isVisible("#keepers"))) problems.push("the hub shows no Keepers wall");
   await page.screenshot({ path: `${out}/1-title.png` });
 
   await page.click("#play-practice");
-  await page.waitForTimeout(1500);
+  // The camera moves from the camp down into the mine first (2.2 s the first
+  // time); a slow software renderer can take longer, so wait for the guide.
+  const guided = await page.waitForSelector("#guide-card", { state: "visible", timeout: 30000 }).then(() => true, () => false);
   // A fresh browser gets the first-run guide; the run waits behind it.
-  if (!(await page.isVisible("#guide-card"))) problems.push("first run showed no guide");
+  if (!guided) problems.push("first run showed no guide");
   else {
     await page.click("#guide-next");
     if ((await text("#guide-count")) !== "2 of 5") problems.push(`guide did not step: ${await text("#guide-count")}`);

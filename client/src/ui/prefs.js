@@ -8,6 +8,7 @@ const SETTINGS = "redknock.settings.v1";
 const BESTS = "redknock.best.v1";
 const GUIDE = "redknock.guide.v1";
 const STORY = "redknock.story.v1";
+const FLOWN = "redknock.flown.v1";
 const KEEP_DAYS = 30;
 
 /** @typedef {{volume:number, muted:boolean, reduceMotion:boolean, quality:"high"|"low", pick:string}} Settings */
@@ -110,6 +111,17 @@ export function storySeen(store) {
 /** @param {Storage|undefined} store */
 export function markStory(store) {
   write(store, STORY, { seen: true });
+}
+
+/** Whether this device has made the long move from the camp down to the
+ * board once (render/camp.js): later moves are shorter. */
+export function flownDown(store) {
+  const raw = read(store, FLOWN);
+  return !!raw && typeof raw === "object" && raw.once === true;
+}
+
+export function markFlown(store) {
+  write(store, FLOWN, { once: true });
 }
 
 function read(store, key) {

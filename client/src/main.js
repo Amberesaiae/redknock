@@ -24,13 +24,15 @@ import { settings as chainSettings } from "./chain/settings.js";
 import { Stage } from "./render/scene.js";
 import { Board } from "./render/board.js";
 import { Gnomes } from "./render/gnomes.js";
+import { Camp } from "./render/camp.js";
 import { Lead } from "./render/motion.js";
-import { renderIcons, renderPortraits, renderHeart, renderHero } from "./render/thumbs.js";
+import { renderIcons, renderPortraits, renderHeart } from "./render/thumbs.js";
 import { Effects } from "./render/fx.js";
 import { PixelGovernor } from "./render/perf.js";
 import { CAST, lineUp } from "./render/cast.js";
 import { Sound } from "./audio/audio.js";
 import { Screens, Hud, Banner, KitNote, Crew, castPicker, countUp, fillBoard, touchPad } from "./ui/screens.js";
+import { Keepers, standing, ordinal, WALL_ROWS } from "./ui/keepers.js";
 import { gainedNote, leftNote, KIT_THUMB } from "./ui/kitnote.js";
 import * as prefs from "./ui/prefs.js";
 import { Tips, Guide, guideSteps } from "./ui/guide.js";
@@ -81,6 +83,8 @@ async function boot() {
   }
   const board = new Board(stage, rules);
   const fx = new Effects(stage, L);
+  // The hub: the crew's camp on a ledge above the seam (render/camp.js).
+  const camp = new Camp(stage, L, MODELS);
   const sound = new Sound();
   const keys = new Keys();
   const chain = new Chain();
@@ -89,12 +93,12 @@ async function boot() {
   const banner = new Banner(doc);
   const kitNote = new KitNote(doc);
   const crew = new Crew(doc);
+  const keepers = new Keepers(doc);
   const faces = {}; // rendered portraits by Knocker id, as they arrive
   const pad = touchPad(doc, keys);
   const tips = new Tips(doc);
   const guide = new Guide(doc, tips);
   const story = new Story(doc);
-  const heroes = {}; // whole-body pictures for the title, by Knocker id
   const touch = () => doc.defaultView?.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   const tape = new Tape(L.runTicks);
   const lead = new Lead(L.sub); // draws the player's gnome without a tick of lag
@@ -244,8 +248,12 @@ async function boot() {
     hud.label(mode === "ghost" ? `Rank ${S.ghostRank}` : MODE_LABEL[mode], th.name);
     banner.clear();
     const playing = PLAYING.has(mode);
-    hud.show(playing);
-    pad.show(mode === "day" || mode === "practice");
+    const flying = playing && camp.shown;
+    const showHud = () => {
+      hud.show(playing);
+      pad.show(mode === "day" || mode === "practice");
+    };
+    if (!flying) showHud(); // from the camp, the HUD waits until the camera lands
     const named =
       mode === "day" ? th.name
       : mode === "practice" ? "Practice cave"
@@ -258,21 +266,38 @@ async function boot() {
     }
     loop.speed = 1;
     S.forceDraw = true;
-    // The first run on a device (or one asked for from How to play) opens
-    // with the short guide; the run waits until it ends.
-    if ((mode === "day" || mode === "practice") && (o.guide || !prefs.guideSeen(store))) {
+    const begin = () => {
+      S.forceDraw = true;
+      if (flying) showHud();
+      // The first run on a device (or one asked for from How to play)
+      // opens with the short guide; the run waits until it ends.
+      if ((mode === "day" || mode === "practice") && (o.guide || !prefs.guideSeen(store))) {
+        loop.hold();
+        guide.start(guideSteps(doc, touch()), () => {
+          prefs.markGuide(store, true);
+          keys.clear();
+          S.forceDraw = true;
+          banner.say(named, { ms: 1300 });
+          loop.play();
+        });
+        return;
+      }
+      if (playing) banner.say(named, { ms: 1300 });
+      loop.play();
+    };
+    // From the camp, the camera goes down to the board first, in one move;
+    // the run holds at its first tick until it lands. Long the first time
+    // on a device, short after, a cut with reduced motion; a key or a tap
+    // skips it.
+    if (flying) {
       loop.hold();
-      guide.start(guideSteps(doc, touch()), () => {
-        prefs.markGuide(store, true);
-        keys.clear();
-        S.forceDraw = true;
-        banner.say(named, { ms: 1300 });
-        loop.play();
-      });
+      const seconds = stage.reduceMotion ? 0 : prefs.flownDown(store) ? 1.2 : 2.2;
+      prefs.markFlown(store);
+      camp.fly(seconds, begin);
       return;
     }
-    if (playing) banner.say(named, { ms: 1300 });
-    loop.play();
+    if (camp.shown && mode !== "attract") camp.show(false);
+    begin();
   }
 
   /** One rules tick. Returns false when the run is over. */
@@ -629,6 +654,8 @@ async function boot() {
     kitNote.clear();
     screens.only("title");
     startRun("attract");
+    camp.setHero(settings.pick);
+    camp.show(true);
   }
 
   function fillTitle() {
@@ -668,7 +695,7 @@ async function boot() {
         pendingSave.hidden = true;
       }
     }
-    $("open-board").textContent = chain.online ? "Leaderboard" : "Leaderboard (offline build)";
+    fillKeepers();
     $("foot").textContent = chain.online
       ? `Day ${S.day} · ${S.connected ? `connected to ${chainSettings.network}` : `can't reach ${chainSettings.network}, so the day comes from this device's clock`} · Rules v${rules.version} · realm ${chain.realmPath}`
       : chain.config.offline
@@ -732,22 +759,70 @@ async function boot() {
     }
   }
 
-  async function watchGhost(rank) {
-    const status = $("board-status");
-    status.textContent = `Reading rank ${rank}'s inputs…`;
+  async function watchGhost(rank, day = S.day, say = (t) => ($("board-status").textContent = t)) {
+    say(`Reading rank ${rank}'s run from the realm…`);
     try {
-      const text = await chain.runInputs(S.day, rank);
-      const check = rules.replay(S.daySeed, text);
+      const seed = day === S.day ? S.daySeed : rules.daySeed(day);
+      const text = await chain.runInputs(day, rank);
+      const check = rules.replay(seed, text);
       const bytes = decodeTape(text, L.runTicks);
       if (check.error || !bytes) {
-        status.textContent = `Rank ${rank}'s run didn't replay on this page's rules (${check.error ?? "unreadable"}).`;
+        say(`Rank ${rank}'s run didn't replay on this page's rules (${check.error ?? "unreadable"}).`);
         return;
       }
-      startRun("ghost", { bytes, rank });
+      startRun("ghost", { bytes, rank, seed });
     } catch (e) {
       console.warn("redknock: run inputs", e);
-      status.textContent = `Rank ${rank}'s run couldn't be read just now. Try again in a moment.`;
+      say(`Rank ${rank}'s run couldn't be read just now. Try again in a moment.`);
     }
+  }
+
+  // ---- the Keepers wall on the hub ----
+  // Read from the realm when the hub opens, at most once a minute a day.
+  const wall = new Map(); // day -> {at, rows}
+  let wallToken = 0;
+  keepers.onPick = () => fillKeepers();
+  async function fillKeepers() {
+    const which = keepers.which;
+    const day = which === "today" ? S.day : S.day - 1;
+    const token = ++wallToken;
+    const best = prefs.loadBests(store)[S.day] ?? 0;
+    const bestLine = (rows) => {
+      if (which !== "today" || !best) return null;
+      if (!rows) return `Your best today on this device: ${prefs.points(best)}.`;
+      const at = standing(rows, best);
+      if (at > WALL_ROWS) return `Your best today, ${prefs.points(best)}, is not in the top ${WALL_ROWS} yet. A better run could still be carved.`;
+      return `Your best today, ${prefs.points(best)}, would stand ${ordinal(at)} on the wall.`;
+    };
+    if (!chain.online) {
+      keepers.say("This build plays offline: runs are checked and kept on this device, and nothing is carved.");
+      keepers.yours(bestLine(null));
+      return;
+    }
+    const known = wall.get(day);
+    if (!known) keepers.say(which === "today" ? "Reading today's wall from the realm…" : "Reading yesterday's wall…");
+    let rows = known?.rows ?? null;
+    if (!known || Date.now() - known.at > 60000) {
+      try {
+        rows = await withTimeout(() => chain.leaderboard(day), 10000, "The realm");
+        wall.set(day, { at: Date.now(), rows });
+      } catch (e) {
+        console.warn("redknock: keepers wall", e);
+        if (token !== wallToken) return;
+        if (!rows) {
+          keepers.say("The mountain is quiet right now. Your run still counts here.");
+          keepers.yours(bestLine(null));
+          return;
+        }
+      }
+    }
+    if (token !== wallToken) return;
+    if (!rows.length) {
+      keepers.say(which === "today" ? "No names carved yet today. The first run saved takes the top line." : "Nobody was carved yesterday.");
+    } else {
+      keepers.rows(rows, (rank) => watchGhost(rank, day, (t) => keepers.yours(t)));
+    }
+    keepers.yours(bestLine(rows));
   }
 
   // ---- pause ----
@@ -774,7 +849,7 @@ async function boot() {
   function onDraw(alpha, nowMs) {
     if (doc.hidden) return;
     if (screens.top === "pause" && !S.forceDraw) return;
-    const interval = S.mode === "attract" ? 1000 / 30 : !loop.ticking ? 1000 / 15 : 0;
+    const interval = camp.flight ? 0 : S.mode === "attract" ? 1000 / 30 : !loop.ticking ? 1000 / 15 : 0;
     if (!S.forceDraw && interval && S.lastRender >= 0 && nowMs - S.lastRender < interval - 1) return;
     S.forceDraw = false;
     // Dynamic resolution judges play only, where every frame is drawn.
@@ -787,6 +862,8 @@ async function boot() {
     board.update(S.prev, S.cur, alpha, now);
     S.gnomes.update(S.prev, S.cur, alpha, dt, now, leadFor());
     fx.update(dt, stage.renderer.domElement.height);
+    camp.update(dt, now);
+    camp.frame(dt);
     stage.render(dt);
     if (!$("hud").hidden) {
       const g = readGnome(S.cur, L, 0);
@@ -817,6 +894,12 @@ async function boot() {
     unlock();
     // The guide takes the keys while it shows: Escape skips it, Space and
     // Enter press its focused button, nothing steers the gnome.
+    // Any key lands the camera move at once.
+    if (camp.flight) {
+      e.preventDefault();
+      camp.skip();
+      return;
+    }
     // The story takes the keys while it is told: Escape skips it.
     if (story.open) {
       if (e.code === "Escape") {
@@ -844,6 +927,7 @@ async function boot() {
     if (!screens.top && (S.mode === "day" || S.mode === "practice")) keys.onKeyDown(e);
   });
   addEventListener("keyup", (e) => keys.onKeyUp(e));
+  addEventListener("pointerdown", () => camp.skip());
   addEventListener("blur", () => {
     keys.clear();
     pause();
@@ -882,23 +966,6 @@ async function boot() {
     $("hero-name").textContent = c.name;
     $("hero-role").textContent = c.title;
     $("hero-why").textContent = WHY[c.id] ?? "";
-    const img = $("hero-img");
-    const put = (url) => {
-      if (!url || settings.pick !== c.id) return;
-      img.src = url;
-      img.classList.remove("arrive");
-      void img.offsetWidth;
-      img.classList.add("arrive");
-    };
-    if (heroes[c.id]) return put(heroes[c.id]);
-    if (faces[c.id] && !img.getAttribute("src")) put(faces[c.id]);
-    renderHero(MODELS, c)
-      .then((url) => {
-        if (!url) return;
-        heroes[c.id] = url;
-        put(url);
-      })
-      .catch((e) => console.warn("redknock: hero picture not rendered", e));
   }
 
   function storyPictures() {
@@ -918,6 +985,7 @@ async function boot() {
   castPicker($("cast"), CAST, settings.pick, (id) => {
     settings.pick = id;
     showHero(id);
+    camp.setHero(id);
     prefs.saveSettings(store, settings);
     sound.play("ui");
     if (S.mode === "attract") startRun("attract");

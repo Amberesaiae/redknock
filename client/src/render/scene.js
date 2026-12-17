@@ -38,6 +38,11 @@ export class Stage {
     this.director = new Director(L);
     this.player = null;
     this.cameraMoved = false;
+    // A held camera for this frame only (the camp hub and its move down,
+    // render/camp.js): set before render(), used once, then let go.
+    this.hold = false;
+    this.holdPos = new THREE.Vector3();
+    this.holdLook = new THREE.Vector3();
     this.quality = "high";
     this.maxPixelRatio = 2;
     // Dynamic resolution (render/perf.js): steps taken down the pixel
@@ -317,7 +322,12 @@ export class Stage {
   render(dt) {
     const d = this.director;
     d.update(dt);
-    if (d.active) {
+    if (this.hold) {
+      this.hold = false;
+      this.camera.position.copy(this.holdPos);
+      this.camera.lookAt(this.holdLook);
+      this.cameraMoved = true;
+    } else if (d.active) {
       this.frameCamera(d);
       this.cameraMoved = true;
     } else if (this.cameraMoved) {

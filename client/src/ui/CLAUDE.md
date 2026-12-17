@@ -5,3 +5,4 @@
 - `guide.js` holds the tips (`data-tip` on any element) and the first-run guide. Its words are set with textContent, and the guide holds the run while it shows.
 - `prefs.js` keeps settings, the chosen Knocker, each day's best and whether the guide was seen on the device. It checks whatever storage returns. Nothing stored here counts for a score.
 - Words on cards are plain and short. Offline, say plainly that saving is not switched on; never imply a run was saved when it was not.
+- `keepers.js` draws the Keepers wall on the hub (today's or yesterday's top 10 from the realm, Watch on each line, where your best would stand). `main.js` `fillKeepers` reads the realm and picks the words; every state has a plain line (offline build, reading, can't reach the realm, nobody carved yet).
