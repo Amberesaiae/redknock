@@ -129,3 +129,72 @@ export async function renderPortraits(base, cast, onEach, size = 160) {
     st.renderer.forceContextLoss();
   }
 }
+
+/**
+ * The Ember Heart for the story's opening (docs/lore.md): a faceted stone of
+ * emberstone with a few shards round it, once warm and once gone cold.
+ * Returns {warm, cold} picture URLs.
+ */
+export function renderHeart(size = 320) {
+  const st = studio(size);
+  const out = {};
+  try {
+    for (const [name, look] of Object.entries({
+      warm: { color: 0xc8402a, emissive: 0xff5a1f, glow: 1.35, halo: 0xff8a3a, rough: 0.32 },
+      cold: { color: 0x4b5664, emissive: 0x1a2a3a, glow: 0.25, halo: 0x6f9ad0, rough: 0.55 },
+    })) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: look.color, emissive: look.emissive, emissiveIntensity: look.glow, roughness: look.rough, metalness: 0.05, flatShading: true });
+      const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat);
+      heart.scale.set(1, 1.22, 0.92);
+      heart.rotation.set(0.3, 0.5, 0.1);
+      g.add(heart);
+      const shard = new THREE.OctahedronGeometry(0.28, 0);
+      for (const [x, y, z, s, r] of [[-1.25, -0.75, 0.2, 1, 0.4], [1.2, -0.85, -0.1, 0.8, 1.1], [0.95, 0.95, 0.35, 0.55, 2], [-1.05, 0.7, -0.3, 0.45, 0.8]]) {
+        const m = new THREE.Mesh(shard, mat);
+        m.position.set(x, y, z);
+        m.scale.set(s, s * 1.5, s);
+        m.rotation.set(r, r * 0.7, r * 0.3);
+        g.add(m);
+      }
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: look.halo, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: name === "warm" ? 0.85 : 0.35 }));
+      halo.scale.setScalar(4.2);
+      halo.position.z = -0.6;
+      g.add(halo);
+      frame(st.camera, new THREE.Box3(new THREE.Vector3(-1.7, -1.6, -1), new THREE.Vector3(1.7, 1.6, 1)), { yaw: 0.1, pitch: 0.12, fill: 0.95 });
+      out[name] = shot(st, g);
+    }
+  } finally {
+    st.renderer.dispose();
+    st.renderer.forceContextLoss();
+  }
+  return out;
+}
+
+/**
+ * A whole-body picture of one Knocker for the title screen, smiling, turned
+ * a little toward the menu. Resolves to a picture URL, or null if the model
+ * could not load.
+ */
+export async function renderHero(base, who, size = 480) {
+  const src = await loadModel(base, who.id);
+  if (!src) return null;
+  const st = studio(size);
+  try {
+    const m = cloneSkinned(src);
+    m.traverse((o) => {
+      const dict = o.morphTargetDictionary;
+      if (dict && o.morphTargetInfluences) {
+        if ("smile" in dict) o.morphTargetInfluences[dict.smile] = 0.8;
+        if ("raised" in dict) o.morphTargetInfluences[dict.raised] = 0.35;
+      }
+    });
+    m.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m);
+    frame(st.camera, box, { yaw: -0.42, pitch: 0.1, fill: 1.0 });
+    return shot(st, m);
+  } finally {
+    st.renderer.dispose();
+    st.renderer.forceContextLoss();
+  }
+}

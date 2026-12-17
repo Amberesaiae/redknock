@@ -25,7 +25,7 @@ import { Stage } from "./render/scene.js";
 import { Board } from "./render/board.js";
 import { Gnomes } from "./render/gnomes.js";
 import { Lead } from "./render/motion.js";
-import { renderIcons, renderPortraits } from "./render/thumbs.js";
+import { renderIcons, renderPortraits, renderHeart, renderHero } from "./render/thumbs.js";
 import { Effects } from "./render/fx.js";
 import { PixelGovernor } from "./render/perf.js";
 import { CAST, lineUp } from "./render/cast.js";
@@ -34,6 +34,7 @@ import { Screens, Hud, Banner, KitNote, Crew, castPicker, countUp, fillBoard, to
 import { gainedNote, leftNote, KIT_THUMB } from "./ui/kitnote.js";
 import * as prefs from "./ui/prefs.js";
 import { Tips, Guide, guideSteps } from "./ui/guide.js";
+import { Story, WHY } from "./ui/story.js";
 import { SAVE_WORDS, pricedWords, savedWords, failedWords, partTwoUnpricedWords, resumeWords } from "./ui/savenote.js";
 
 const TOKENS = new URL("../design/tokens.json", import.meta.url);
@@ -92,6 +93,8 @@ async function boot() {
   const pad = touchPad(doc, keys);
   const tips = new Tips(doc);
   const guide = new Guide(doc, tips);
+  const story = new Story(doc);
+  const heroes = {}; // whole-body pictures for the title, by Knocker id
   const touch = () => doc.defaultView?.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   const tape = new Tape(L.runTicks);
   const lead = new Lead(L.sub); // draws the player's gnome without a tick of lag
@@ -633,7 +636,15 @@ async function boot() {
     const ends = (S.day + 1) * DAY_SECONDS * 1000 - Date.now();
     const hrs = Math.max(0, Math.floor(ends / 3600000));
     const mins = Math.max(0, Math.floor((ends % 3600000) / 60000));
-    $("day-line").textContent = `Today's cave: ${th?.name ?? "the Deep"}. Everyone gets the same one until midnight UTC, in ${hrs}\u00a0h ${mins}\u00a0min.`;
+    // Today's seam, as one line: its name lit, then how long it stays open.
+    const line0 = $("day-line");
+    const name = doc.createElement("b");
+    name.textContent = th?.name ?? "the Deep";
+    const words = doc.createElement("span");
+    words.append("Today's seam: ", name, ` \u00b7 new seam in ${hrs}\u00a0h ${mins}\u00a0min`);
+    line0.replaceChildren(words);
+    line0.dataset.tipHead = "Today's seam";
+    line0.dataset.tip = "The mountain opens one seam a day, and every Knocker goes down the same one. A new one opens at midnight UTC.";
     const pending = loadPending(store, { maxTicks: L.runTicks });
     const line = $("pending-line");
     const pendingSave = $("pending-save");
@@ -806,6 +817,14 @@ async function boot() {
     unlock();
     // The guide takes the keys while it shows: Escape skips it, Space and
     // Enter press its focused button, nothing steers the gnome.
+    // The story takes the keys while it is told: Escape skips it.
+    if (story.open) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        story.finish();
+      }
+      return;
+    }
     if (guide.open) {
       if (e.code === "Escape") {
         e.preventDefault();
@@ -843,6 +862,8 @@ async function boot() {
   on("open-how", () => screens.open("how"));
   on("open-board", openBoard);
   on("open-settings", () => screens.open("settings"));
+  on("open-story", () => tellStory());
+  on("how-story", () => { screens.back(); tellStory(); });
   on("how-tour", () => startRun("practice", { guide: true }));
   on("set-tour", () => startRun("practice", { guide: true }));
   on("hud-pause", pause);
@@ -854,8 +875,49 @@ async function boot() {
   on("res-replay", () => S.lastRun && startRun("replay", { seed: S.lastRun.seed, bytes: S.lastRun.bytes }));
   on("res-title-btn", toTitle);
 
+  // The Knocker you picked, standing on the right of the title with their
+  // reason for going down (docs/lore.md).
+  function showHero(id) {
+    const c = CAST.find((x) => x.id === id) ?? CAST[0];
+    $("hero-name").textContent = c.name;
+    $("hero-role").textContent = c.title;
+    $("hero-why").textContent = WHY[c.id] ?? "";
+    const img = $("hero-img");
+    const put = (url) => {
+      if (!url || settings.pick !== c.id) return;
+      img.src = url;
+      img.classList.remove("arrive");
+      void img.offsetWidth;
+      img.classList.add("arrive");
+    };
+    if (heroes[c.id]) return put(heroes[c.id]);
+    if (faces[c.id] && !img.getAttribute("src")) put(faces[c.id]);
+    renderHero(MODELS, c)
+      .then((url) => {
+        if (!url) return;
+        heroes[c.id] = url;
+        put(url);
+      })
+      .catch((e) => console.warn("redknock: hero picture not rendered", e));
+  }
+
+  function storyPictures() {
+    story.setPictures({ faces, cast: CAST, four: lineUp(settings.pick) });
+  }
+
+  // The opening story: told once on a first visit, and again on request.
+  function tellStory(done) {
+    storyPictures();
+    story.start(() => {
+      prefs.markStory(store);
+      if (screens.top) screens.reveal(screens.top);
+      done?.();
+    });
+  }
+
   castPicker($("cast"), CAST, settings.pick, (id) => {
     settings.pick = id;
+    showHero(id);
     prefs.saveSettings(store, settings);
     sound.play("ui");
     if (S.mode === "attract") startRun("attract");
@@ -873,13 +935,20 @@ async function boot() {
       img.className = (el.getAttribute("class") ?? "") + " rendered";
       el.replaceWith(img);
     }
+    story.setPictures({ charge: icons.charge });
     const icon = document.querySelector('link[rel="icon"]');
     if (icon) icon.href = icons.charge;
   } catch (e) {
     console.warn("redknock: icons not rendered, keeping the drawn ones", e);
   }
+  try {
+    story.setPictures({ heart: renderHeart() });
+  } catch (e) {
+    console.warn("redknock: the Ember Heart not rendered", e);
+  }
   renderPortraits(MODELS, CAST, (id, url) => {
     faces[id] = url;
+    if (story.open) storyPictures();
     crew.setFace(id, url);
     const old = $("cast").querySelector(`[data-id="${id}"] .portrait`);
     if (!old) return;
@@ -902,7 +971,9 @@ async function boot() {
   fillTitle();
   $("loading").classList.remove("show");
   toTitle();
+  showHero(settings.pick);
   loop.start();
+  if (!prefs.storySeen(store)) tellStory();
   // The first frames build materials and load models; let them settle
   // before anyone measures (07-testing.md, performance budget).
   S.gnomes.ready.catch(() => {});
