@@ -33,6 +33,7 @@ import { CAST, lineUp } from "./render/cast.js";
 import { Sound } from "./audio/audio.js";
 import { Screens, Hud, Banner, KitNote, Crew, castPicker, countUp, fillBoard, touchPad } from "./ui/screens.js";
 import { Keepers, standing, ordinal, WALL_ROWS } from "./ui/keepers.js";
+import { ChapterCard, chapterFor } from "./ui/chapter.js";
 import { gainedNote, leftNote, KIT_THUMB } from "./ui/kitnote.js";
 import * as prefs from "./ui/prefs.js";
 import { Tips, Guide, guideSteps } from "./ui/guide.js";
@@ -91,6 +92,7 @@ async function boot() {
   const screens = new Screens(doc);
   const hud = new Hud(doc, L.tps);
   const banner = new Banner(doc);
+  const chapter = new ChapterCard(doc);
   const kitNote = new KitNote(doc);
   const crew = new Crew(doc);
   const keepers = new Keepers(doc);
@@ -247,6 +249,7 @@ async function boot() {
     S.kitNotes = 0;
     hud.label(mode === "ghost" ? `Rank ${S.ghostRank}` : MODE_LABEL[mode], th.name);
     banner.clear();
+    chapter.clear();
     const playing = PLAYING.has(mode);
     const flying = playing && camp.shown;
     const showHud = () => {
@@ -278,6 +281,18 @@ async function boot() {
           keys.clear();
           S.forceDraw = true;
           banner.say(named, { ms: 1300 });
+          loop.play();
+        });
+        return;
+      }
+      // A run of the day or a practice cave opens on its chapter: the
+      // zone's number, name and one Knocker's line. The run waits behind it.
+      if (mode === "day" || mode === "practice") {
+        loop.hold();
+        const c = chapterFor(rules.zone(S.seed), th.name, CAST);
+        chapter.show(c, faces[c.whoId], () => {
+          keys.clear();
+          S.forceDraw = true;
           loop.play();
         });
         return;
@@ -475,7 +490,8 @@ async function boot() {
   let preparedSave = null;
 
   function showResults(r) {
-    const titles = { [End.Time]: "Time!", [End.Out]: "Lantern out", [End.LastStand]: "Last Knocker standing!" };
+    // Nobody is hurt: a knocked Knocker is knocked silly and loses a flame.
+    const titles = { [End.Time]: "The seam closes", [End.Out]: "Your lantern went out", [End.LastStand]: "Last lantern still lit!" };
     $("res-title").textContent =
       r.mode === "watch" ? "The autopilot's run" : r.mode === "replay" ? "Your run, played back" : r.mode === "ghost" ? `Rank ${S.ghostRank}, played back` : titles[r.end] ?? "Done";
     countUp($("res-score"), r.score, prefs.points);
@@ -492,8 +508,14 @@ async function boot() {
           : r.before > 0
             ? `Your best today is ${prefs.points(r.before)}.`
             : r.score > 0
-              ? "Your first scored run on today's cave."
+              ? "Your first scored run on today's seam."
               : "No score yet today, so there is no best to keep. Crack some rock!";
+      // Where this run would stand on the Keepers wall, if the wall was read.
+      const rows = wall.get(S.day)?.rows;
+      if (rows && r.agrees && r.score > 0) {
+        const at = standing(rows, r.score);
+        best.textContent += at > WALL_ROWS ? ` It isn't in today's top ${WALL_ROWS} yet.` : ` Carved, it would stand ${ordinal(at)} on today's Keepers wall.`;
+      }
     } else if (r.mode === "practice") {
       best.textContent = "Practice caves are random and don't count for the day.";
     } else if (r.mode === "watch") {
@@ -530,7 +552,7 @@ async function boot() {
             : "This build isn't connected to a chain yet, so nothing can be saved from here.";
       }
     } else {
-      if (!r.keptYesterday) save.textContent = "Save to the chain";
+      if (!r.keptYesterday) save.textContent = "Carve it into the mountain";
       save.classList.add("primary");
       again.classList.remove("primary");
     }
@@ -645,6 +667,7 @@ async function boot() {
   // ---- title ----
   function toTitle() {
     clearTimeout(S.endTimer);
+    chapter.clear();
     const today = Math.floor(Date.now() / 1000 / DAY_SECONDS);
     if (today !== S.day) learnDay().then(fillTitle);
     else fillTitle();
@@ -900,6 +923,12 @@ async function boot() {
       camp.skip();
       return;
     }
+    // Any key starts the run from its chapter card.
+    if (chapter.open) {
+      e.preventDefault();
+      chapter.skip();
+      return;
+    }
     // The story takes the keys while it is told: Escape skips it.
     if (story.open) {
       if (e.code === "Escape") {
@@ -927,7 +956,10 @@ async function boot() {
     if (!screens.top && (S.mode === "day" || S.mode === "practice")) keys.onKeyDown(e);
   });
   addEventListener("keyup", (e) => keys.onKeyUp(e));
-  addEventListener("pointerdown", () => camp.skip());
+  addEventListener("pointerdown", () => {
+    if (camp.flight) camp.skip();
+    else chapter.skip();
+  });
   addEventListener("blur", () => {
     keys.clear();
     pause();

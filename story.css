@@ -149,3 +149,28 @@ body.story-on #hud, body.story-on .vignette { opacity: 0; }
 
 /* The title waits underneath while the story is told. */
 body.story-on #title, body.story-on #tip { visibility: hidden; }
+
+/* ---- The chapter card that opens a run: the seam's zone, its number and
+   one Knocker's line, on a soft band of shade across the board. ---- */
+.chapter {
+  position: fixed; left: 0; right: 0; top: 50%; z-index: 16; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 2.2rem 1.2rem 1.8rem; text-align: center;
+  background: linear-gradient(180deg, transparent, rgb(9 7 5 / 0.78) 22%, rgb(9 7 5 / 0.78) 78%, transparent);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 220ms var(--ease-in), visibility 0s linear 220ms;
+}
+.chapter.show { opacity: 1; visibility: visible; transition: opacity 260ms var(--ease-out); }
+.chapter-count { margin: 0; font: 600 0.72rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ore); text-shadow: 0 0 12px color-mix(in srgb, var(--ore) 40%, transparent); }
+.chapter-name {
+  margin: 0.1rem 0 0.4rem; font: 900 clamp(2rem, 6vw, 3.6rem)/1 var(--display); font-stretch: 85%; letter-spacing: 0.02em; text-transform: uppercase;
+  color: var(--ink); text-shadow: 0 2px 0 rgb(0 0 0 / 0.5), 0 0 40px rgb(0 0 0 / 0.7);
+}
+.chapter.show .chapter-name { animation: chapter-in 520ms var(--ease-back) both; }
+.chapter-line { margin: 0; display: flex; align-items: center; gap: 0.75rem; max-width: 36rem; text-align: left; }
+.chapter-face { width: 52px; height: 52px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--ore), 0 6px 16px rgb(0 0 0 / 0.6); }
+.chapter-line q { display: block; font: italic 400 1.05rem/1.4 var(--f-body); color: var(--text-1); quotes: "\201C" "\201D"; }
+.chapter-line cite { display: block; margin-top: 0.2rem; font: var(--t-label); font-style: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.chapter-go { margin: 0.7rem 0 0; font: 600 0.66rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-3); opacity: 0.8; }
+@keyframes chapter-in { from { opacity: 0; transform: translateY(8px) scale(0.97); letter-spacing: 0.08em; } }
+@media (prefers-reduced-motion: reduce) { .chapter.show .chapter-name { animation: none; } }
+@media (max-width: 760px) { .chapter-line q { font-size: 0.95rem; } .chapter-face { width: 44px; height: 44px; } }
