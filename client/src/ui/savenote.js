@@ -102,7 +102,7 @@ export function failedWords(stage, e, est = null) {
     return { note: e.message, button: stage === "single" ? "Price it again" : SAVE_WORDS.checkAgainButton };
   }
   if (e?.code === "account-changed") {
-    return { note: e.message, button: stage === "finish" ? SAVE_WORDS.finishButton : "Save to the chain" };
+    return { note: e.message, button: stage === "finish" ? SAVE_WORDS.finishButton : "Carve it into the mountain" };
   }
   if (stage === "finish") {
     return {

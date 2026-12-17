@@ -104,3 +104,22 @@ test("the camp builds, animates and flies down onto the board", async () => {
   assert.equal(landed, 3);
   camp.dispose();
 });
+
+test("each zone opens on its own chapter, in the tokens' zone order", async () => {
+  const { CHAPTERS, chapterFor } = await import("../src/ui/chapter.js");
+  const { CAST } = await import("../src/render/cast.js");
+  const tokens = JSON.parse(await readFile(new URL("../design/tokens.json", import.meta.url), "utf8"));
+  assert.deepEqual(CHAPTERS.map((c) => c.theme), tokens.zoneThemes);
+  const speakers = new Set();
+  for (const [z, theme] of tokens.zoneThemes.entries()) {
+    const c = chapterFor(z, tokens.themes[theme].name, CAST);
+    assert.match(c.count, /^Chapter (One|Two|Three|Four|Five) of the Deep$/);
+    assert.equal(c.name, tokens.themes[theme].name);
+    assert.ok(c.who, `zone ${z} has a speaker from the cast`);
+    assert.ok(c.line.length < 90, "a line fits on one or two rows");
+    assert.doesNotMatch(c.line, /bomb|lives|power-up/i);
+    speakers.add(c.whoId);
+  }
+  assert.equal(speakers.size, CHAPTERS.length, "a different Knocker speaks for each zone");
+  assert.equal(chapterFor(99, "X", CAST).count, "Chapter Two of the Deep");
+});

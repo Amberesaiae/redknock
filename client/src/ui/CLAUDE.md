@@ -6,3 +6,4 @@
 - `prefs.js` keeps settings, the chosen Knocker, each day's best and whether the guide was seen on the device. It checks whatever storage returns. Nothing stored here counts for a score.
 - Words on cards are plain and short. Offline, say plainly that saving is not switched on; never imply a run was saved when it was not.
 - `keepers.js` draws the Keepers wall on the hub (today's or yesterday's top 10 from the realm, Watch on each line, where your best would stand). `main.js` `fillKeepers` reads the realm and picks the words; every state has a plain line (offline build, reading, can't reach the realm, nobody carved yet).
+- `chapter.js` holds the five chapter lines (one per zone, in `tokens.zoneThemes` order, each spoken by a different Knocker) and the card that opens a day run or a practice cave. The run waits behind it; any key or tap starts it. Change a line here and in `docs/story-plan.md` section 4 together.

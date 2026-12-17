@@ -79,6 +79,12 @@
     <button id="hud-pause" class="icon-btn" aria-label="Pause" data-tip="Pause (Esc)"><i></i><i></i></button>
   </header>
   <div id="banner" class="banner" aria-live="polite"></div>
+  <div id="chapter" class="chapter" role="status" aria-live="polite">
+    <p id="chapter-count" class="chapter-count"></p>
+    <h2 id="chapter-name" class="chapter-name"></h2>
+    <p class="chapter-line"><img id="chapter-face" class="chapter-face" alt="" hidden><span><q id="chapter-words"></q><cite id="chapter-who"></cite></span></p>
+    <p class="chapter-go">Any key or tap to start</p>
+  </div>
   <div id="kit-note" class="kit-note" role="status" aria-live="polite"><img class="kit-icon" alt="" hidden><span class="kit-words"><span class="kit-head"><b class="kit-title"></b><span class="kit-level"></span></span><small class="kit-detail"></small></span></div>
 
   <div id="title" class="overlay">
@@ -164,7 +170,7 @@
       <p id="res-best" class="muted"></p>
       <p id="res-check" class="check"></p>
       <div class="actions">
-        <button id="res-save" class="primary">Save to the chain</button>
+        <button id="res-save" class="primary" data-tip-head="Carve it into the mountain" data-tip="Saves this run on Gno.land. The tally-keepers replay every knock, and the best ten of the day are carved on the Keepers wall.">Carve it into the mountain</button>
         <button id="res-again">Play again</button>
         <button id="res-replay">Watch your run</button>
         <button id="res-title-btn">Title</button>

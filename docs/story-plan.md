@@ -93,6 +93,8 @@ Each zone is a chapter. On Start a card shows its name and one gnome's line (2 s
 
 Height fog (a low mist that thins upward) helps the deeper zones without any post pass.
 
+**As built (17 Dec).** `client/src/ui/chapter.js`: after the camera lands, a day run or a practice cave opens on its chapter card ("Chapter Three of the Deep", the zone's name, the line above with the speaker's portrait) for 2.2 s on a band of shade across the board; any key or tap starts the run. The results screen speaks the same way: "The seam closes", "Your lantern went out", "Last lantern still lit!", says where the run would stand on today's Keepers wall when the wall was read, and the save button reads "Carve it into the mountain" with a tip that says it saves on Gno.land.
+
 ## 5. Three.js techniques we use, and what we skip
 
 From the three.js manual, the three.js forum's mobile thread, Codrops (*Building Efficient Three.js Scenes*, 2025; *The Sleepers*, 2026), Three.js Journey's performance lesson and current skill write-ups on phone budgets:
