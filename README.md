@@ -30,7 +30,7 @@
 </tr>
 </table>
 
-[**What is it?**](#what-is-it) · [**How to play**](#how-to-play) · [**How the chain checks a run**](#how-the-chain-checks) · [**Quick start**](#quick-start) · [**Layout**](#layout) · [**Docs**](#docs) · [**Honest limits**](#honest-limits) · [**Contributing**](#contributing)
+[**What is it?**](#what-is-it) · [**How to play**](#how-to-play) · [**How the chain checks a run**](#how-the-chain-checks) · [**Why Gno.land**](WHY_GNOLAND.md) · [**Quick start**](#quick-start) · [**Layout**](#layout) · [**Docs**](#docs) · [**Honest limits**](#honest-limits) · [**Contributing**](#contributing)
 
 </div>
 
@@ -138,7 +138,7 @@ flowchart LR
 3. **Replay.** The realm checks the day is open, decodes the tape (refusing anything malformed), replays it with the same rules package and compares the result with the claim. Part two takes nothing from you but your address, so it can only finish the run your own part one checked.
 4. **Record or refuse.** A match goes on that day's board (top 10 runs a day, kept for 7 days). A mismatch panics, so the transaction fails and nothing is stored. Saved tapes can be read back and watched as ghosts.
 
-The realm holds no rules of its own: they live in `engine/`, and `scripts/sync-gno.sh` copies them to Gno. A forged score is refused in the realm's own Gno tests, and malformed tapes were refused when evaluated against the live realm; the [deploy record](docs/deploy-record-20261216.md) has the exact calls.
+The realm holds no rules of its own: they live in `engine/`, and `scripts/sync-gno.sh` copies them to Gno. A forged score is refused in the realm's own Gno tests, and malformed tapes were refused when evaluated against the live realm; the [deploy record](docs/deploy-record-20261216.md) has the exact calls. The longer story of how the realm referees a run, and why Gno.land makes that possible, is in [Why Gno.land](WHY_GNOLAND.md).
 
 **Try it yourself.** Replay a golden run on your machine and you get the same score and state hash the browser and the chain compute:
 
@@ -153,10 +153,10 @@ go run ./cmd/rk play -seed 4 -tape "$(sed -n 's/^tape //p' engine/testdata/golde
 |---|---|
 | ✅ Rules, board, realm and 3D client | Built and tested in Go, in real Gno (`gno test`) and in headless Chrome |
 | ✅ Parity | The browser build matches native Go tick by tick on every golden run and on generated runs |
-| ✅ Testnet | Live on Onyx, with the hosted client connected to it |
 | ⛽ Gas | A full run's replay went from 8.2 to 2.56 billion gas in `gno test` with every score unchanged. On a real node one transaction still needs 2.96 billion of the 3 billion block limit, so a full run is saved in **two parts of 1.47 to 1.64 billion gas each**, measured on gno's in-memory node across a restart ([realm spec 4.12](docs/foundations/04-realm.md#412-saving-a-long-run-in-two-parts)) |
-| 🆕 Live on testnet | The two-part save is deployed on Onyx as engine/board `v1` and realm `.../redknock/v1` (16 Dec 2026, beside the v0 realm), and the hosted client points at it. Mainnet is live beside it |
-| 🌍 Mainnet | Live on `gnoland-1` since 17 December 2026, 01:27 UTC; paths, transactions and gas in the [deploy record](docs/deploy-record-20261216.md) |
+| ✅ Testnet | Live on Onyx (`onyx-1`) as engine/board `v1` and realm `.../redknock/v1`, with the two-part save, deployed 16 December 2026 |
+| 🌍 Mainnet | Live on `gnoland-1` since 17 December 2026, 01:27 UTC, and the hosted game saves there; paths, transactions and gas in the [deploy record](docs/deploy-record-20261216.md) |
+| 👛 Adena save on mainnet | Shown. A run saved through the Adena wallet in the browser was replayed by the realm, matched its claimed score and placed first on the 16 December board. The first stored run, 1,390 points over the full two minutes, was saved in two parts with `gnokey` (1.56 and 1.46 billion gas) |
 
 <a id="quick-start"></a>
 
@@ -230,7 +230,7 @@ The game plays entirely in the browser with no wallet. Saving a full run is two 
 - **Reads** are free queries: today's day and seed, the leaderboard, and a saved run's tape for ghost playback.
 - **Saving** connects Adena, checks the wallet is on the right chain, and sends `StartRun` then `FinishRun` (or `SubmitRun` for a short run). The client never holds a key; you approve each call and its fee in your wallet. If you close Adena after part one, the page offers to finish the save later that day, even after a reload.
 
-The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). Clear `rpc` and `chainId` there and it plays fully offline: runs are still played and checked by replay, your best is kept on this device, and no network call is made. Gas wanted is capped just under the block limit (`client/src/chain/gno.js`); each part of a two-part save asks for at most about 1.9 billion.
+The shipped client points at Gno.land mainnet, chain `gnoland-1` (`client/src/chain/settings.js`). Clear `rpc` and `chainId` there and it plays fully offline: runs are still played and checked by replay, your best is kept on this device, and no network call is made. Gas wanted is capped just under the block limit (`client/src/chain/gno.js`); each part of a two-part save asks for at most about 1.9 billion.
 </details>
 
 <a id="layout"></a>
@@ -256,6 +256,7 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 
 | Start here | For |
 |---|---|
+| [WHY_GNOLAND.md](WHY_GNOLAND.md) | **Why Gno.land**: how the realm referees every run, and why this chain makes it possible |
 | [docs/foundations/](docs/foundations/README.md) | **How it is built**: architecture, the rules spec with every number, the tape format, the realm, the client, testing, conventions and the [decision records](docs/foundations/decisions/README.md) |
 | [docs/foundations/01-architecture.md](docs/foundations/01-architecture.md) | The four parts and the life of a run, in two diagrams |
 | [docs/what-makes-redknock.md](docs/what-makes-redknock.md) | The world canon: the Deep, the Knockers, what was kept and what was cut |
@@ -268,9 +269,8 @@ The shipped client points at the Onyx testnet (`client/src/chain/settings.js`). 
 ## 🧭 Honest limits
 
 - **A full-length run takes two approvals.** One transaction can't check it with room to spare, so the realm checks it in two (see Status). That costs a second click and a small deposit while part one waits, given back when part two lands.
-- **Single player against house bots** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
+- **Single player against house crews** for this entry. The rival crews are run by the rules package itself, the same brains the realm replays. Live multiplayer is designed but not built.
 - **The daily seed is public, so the daily board is a solver contest.** Anyone can compute today's mine, search offline for a perfect input log and submit it, and that run is valid. Nothing of value is won, so we say so plainly instead of pretending the seed is secret ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
-- **A save through Adena on mainnet is still to be shown.** The first mainnet run (1,390 points, the full two minutes) was saved in two parts with `gnokey` from the deployer's key on 17 December 2026 and replayed on chain (1.56 and 1.46 billion gas, under the 3 billion block limit). That proves the realm's save path end to end, not the wallet approval in the browser. On testnet, refusal has been checked read-only with malformed tapes (`StartRun`/`FinishRun`/`SubmitRun` all refused, 16 Dec 2026); refusing a forged score is covered by the realm's Gno tests.
 
 <a id="contributing"></a>
 
