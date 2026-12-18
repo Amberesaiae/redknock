@@ -88,7 +88,7 @@ That is the property this game uses. The chain can run the real rules, so the le
 
 ## 4. Live paths and the files behind them
 
-Committed `gnomod.toml` files keep the placeholder module path `gno.land/.../namespace/...` and version `v0`. `scripts/prepare-deploy.sh` rewrites the namespace into a deploy copy. Both deploys used the deployer address.
+Committed `gnomod.toml` files keep the placeholder module path `gno.land/.../namespace/...` and version `v0`. `scripts/prepare-deploy.sh` rewrites the namespace into a deploy copy. Decision [0007](docs/foundations/decisions/0007-namespace-and-paths.md) is still marked **Open** in that file. Both deploys used the deployer address.
 
 Namespace: `g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz`
 
@@ -108,7 +108,7 @@ Live since 2026-12-17 01:27 UTC. This is what `client/src/chain/settings.js` sav
 
 On mainnet, `/engine/v0` and `/board/v0` are the first publication of the current realm, and that realm includes `StartRun` and `FinishRun`. `RulesVersion` is 4. `DaySalt` is the string `redknock/v1`. These are separate numbers: the `v0` path marks the first mainnet publication, `RulesVersion` counts rule changes, and the salt only seeds the daily cave.
 
-Checked live after GPAS enabled the packages (deploy record): `DayInfoJSON()` for day 20804, seed `2456994960`, rules 4; `Version()` 4; `PartTicks()` 1200; `LeaderboardJSON(20804)` empty, then the run below; a malformed tape sent to `StartRun` refused (tape codes 2 and 1); `FinishRun()` with nothing waiting refused. The first stored run, 1,390 points over the full 2,400 ticks, was saved in two transactions with `gnokey` and replayed on chain. A run was then saved through the Adena wallet in the browser: the realm replayed it, agreed with the score and placed it first on the 16 December board. Both runs show on the realm's gnoweb pages.
+Checked live after GPAS enabled the packages (deploy record): `DayInfoJSON()` for day 20804, seed `2456994960`, rules 4; `Version()` 4; `PartTicks()` 1200; `LeaderboardJSON(20804)` empty, then the run below; a malformed tape sent to `StartRun` refused (tape codes 2 and 1); `FinishRun()` with nothing waiting refused. The first stored run was saved with `gnokey` from the deployer key, not through Adena in the browser: day 20804 (17 December 2026 UTC), score 1390, 2400 ticks, hash `2026019573`, rank 1. The README and [docs/dorahacks/dorahacks-submission.md](docs/dorahacks/dorahacks-submission.md) still say a browser Adena save on mainnet has not been shown. This file does not claim one.
 
 ### Testnet, chain `onyx-1`
 
@@ -138,6 +138,26 @@ An earlier realm is still on Onyx at `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr32
 
 ## 5. Honest limits
 
-- **The daily seed is public.** Anyone can compute today's cave and search offline for a strong run, and that run is valid, because the realm checks the rules, not the player. Nothing of value is won, so we say so plainly ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md)).
-- **One player against house crews.** The rivals are run by the rules package itself, which is why the realm can replay them. Live multiplayer is designed but not built.
-- **Tapes are kept for a week.** Each day keeps its top 10 runs with their tapes for 7 days. Each player's best score stays after that.
+These are settled in the repo. They are not open.
+
+- **The daily seed is public.** Anyone can compute today's cave and search offline for a strong tape. That tape is a legal run. Nothing of value is won ([decision 0002](docs/foundations/decisions/0002-public-day-seed.md), [decision 0005](docs/foundations/decisions/0005-no-stakes.md)).
+- **One player against house crews.** The rivals run inside the rules package, which is why a replay includes them. Live multiplayer is not built.
+- **Tapes are kept for a week.** Each day keeps its top 10 runs, tape included, for 7 days (`board.TopN`, `board.KeepDays`). Each address's best score stays on the player record after the board is evicted.
+
+## 6. Open questions for review
+
+Reply on these. A hole, with the file that shows it, is the useful answer.
+
+1. **Parity.** Scoring authority is one Go package: native tests, `GOOS=js GOARCH=wasm`, and the generated `.gno`. The JavaScript exception is `decodeTape` in `client/src/sim/tape.js`, a mirror of `engine.DecodeTape` for playback. `rules.replay` is still what accepts a tape. Is that mirror acceptable, or should playback call the WASM decoder only? Are 14 goldens plus the WASM tick fold enough to tell a judge the three runs agree, given Gno and Go are not the same compiler?
+
+2. **Gas and the two approvals.** One 2400-tick `SubmitRun` was measured at 2.96 billion gas on an in-memory node, on a 3 billion block limit, so a full run is two transactions. The published mainnet run was 1.56 billion then 1.46 billion. Should `RunTicks` or the bots shrink until a single `SubmitRun` fits with margin, or is the split the right fit for GnoVM? `client/src/chain/gno.js` can take an injected `simulate`, and `client/src/main.js` does not pass one, so gas wanted falls back to the measured bound plus 15%. Is that safe if `gnoland-1` fees or the block limit move?
+
+3. **Adena, as a player actually hits it.** Play needs no wallet. A full daily run needs two approvals, each bounded by `walletSignTimeoutMs` of 180000 in `settings.js`, on chain id `gnoland-1`. The only mainnet save in the deploy record used `gnokey` from the deployer key. [07-testing.md](docs/foundations/07-testing.md) §7.7 still marks Adena `DoContract` unverified. Does "one approval per save" (the original wording of decision 0008) oversell a two-minute run? A browser Adena save belongs in the deploy record, with day, score, heights and gas, before this page states it.
+
+4. **What to lead with for Gnome Tavern.** The on-chain work is replay-as-referee, a rules package a reader can open, and a gnoweb board that does not depend on the website. The daily seed is public, so a tool-assisted tape is a legal score, and nothing of value is paid. The match is one player against house bots. Is that the claim to put first, or does "daily cave" read as a contest the chain does not secure? Separately: the Onyx URL without `/v1` is the older realm. Is that footgun documented clearly enough outside this file?
+
+5. **Retention.** Daily tapes last 7 days, and only the top 10. The player record and the `RunRecorded` event are what remain after that, and the event remains only where chain history is kept. The screening deadline in the repo is 18 December 2026, 01:00 UTC. Is `KeepDays = 7` enough for a judge who opens the realm the week after?
+
+6. **Three different "versions".** Mainnet packages are `.../engine/v0` and `.../board/v0` while `RulesVersion` is 4 and `DaySalt` is `redknock/v1`. Testnet's current packages are `.../v1` because the first Onyx publish could not be overwritten. Will a reviewer treat mainnet `v0` as an older ruleset than testnet `v1`? Decision 0007 is still marked Open after both deploys. Should that record be closed, or does leaving it Open stay honest?
+
+7. **Residual trust.** A tampered page can show a fake local score, and the realm will refuse it unless the tape replays to `claimed`. The same page can submit a tape other than the one the player just played. The wallet is what shows the call. Whether Adena makes a tape of up to 2400 bytes reviewable before signing is not tested in this repo. Is that the trust boundary to state beside "no trusted backend"?
