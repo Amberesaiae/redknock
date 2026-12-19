@@ -225,7 +225,7 @@ func (pg *Page) HowPage() string {
 		"- **The run.** Two minutes in a 13 by 11 mine against three rival knockers. Move square to square and set red-band knock charges. A charge bursts after three seconds in a cross of flame.\n" +
 		"- **Your lantern.** It holds three flames. Each time a burst catches you, one goes out and you are knocked silly for two seconds. When the last goes out, your run ends.\n" +
 		"- **Kit.** Barrels hide a satchel (one more charge at a time), a horn (a longer burst) or boots (kick a charge along the floor).\n" +
-		"- **Points.** 10 for each rock you crack, 25 for emberstone ore, 500 each time your burst catches a rival, 50 for each charge your flame sets off, 1,000 for lasting the full two minutes, a bonus for being the last knocker standing, and 500 for each flame still lit when you finish.\n" +
+		"- **Points.** 10 for each rock you crack, 25 for emberstone ore, 500 each time your burst catches a rival, 50 for each charge your flame sets off, 400 for lasting the full two minutes, 300 plus a time bonus for being the last knocker standing, and 100 for each flame still lit when you finish.\n" +
 		"- **The cave-in.** In the last 20 seconds the mine fills in from the edges. Squares shake for a second before they fall.\n\n" +
 		"**Fair by design.** The game records every input as a short tape. When you save a run, this realm replays the tape with the same rules package that runs in your browser and refuses any score that does not match. Each player keeps their best run per day; the top " + Itoa(TopN) + " are kept for " + Itoa(KeepDays) + " days.\n\n" +
 		pg.link("Today", "") + "\n"
