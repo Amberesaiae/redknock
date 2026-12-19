@@ -42,7 +42,7 @@
 | 🏆 **Leaderboard on chain** | <https://gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock>: the realm's own page on Gno.land mainnet |
 | 🌍 **Mainnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock` on chain `gnoland-1`, with packages `gno.land/p/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/engine/v0` and `.../board/v0`. The game saves here |
 | ⛓️ **Testnet realm** | `gno.land/r/g1kwxtxsvdm9r54sn8ckjsntl5ufr326z02fsrfz/redknock/v1` on Onyx (chain `onyx-1`), the same key and code |
-| 🎬 **Demo video** | <https://amberesaiae.github.io/redknock/red-knock-live.mp4>: 37 seconds of live play |
+| 🎬 **Demo video** | <https://vimeo.com/1256348956>: 52 seconds of live play |
 | 🏁 **DoraHacks build** | <https://dorahacks.io/build/54819>: submitted 16 December 2026, 00:53 UTC, under review |
 
 Every package path, transaction hash, block height and gas figure from the testnet deploy is in the [deploy record](docs/deploy-record-20261216.md). Mainnet was deployed with the same key; its record, checks and the first saved run (1,390 points, replayed on chain) are in the same file.
@@ -56,7 +56,7 @@ Every package path, transaction hash, block height and gas figure from the testn
 
 ## ⛏️ What is it?
 
-Under the old wood lies **the Deep**, a mine that sleeps. Knock it too often and it wakes.
+Under the old wood lies **Knockhollow**, a village of lanterns — and below it **the Deep**, a mine that sleeps. Every lantern was lit from the **Ember Heart**, deep under the mountain, and the Heart has gone cold. So the crews go down, one seam a day, to knock their way back to it. Knock too often, though, and the Deep wakes.
 
 The gnomes of the **Knockers' guild** work its seams: they set charges, crack rock for glowing **emberstone** and listen at the walls. Rival crews meet in the same seam, and the last gnome with a lit lantern claims it.
 
@@ -79,7 +79,7 @@ Pick one of nine Knockers (Ash, Bramble, Flint, Grum, Hazel, Nell, Pip, Tumble o
 | <kbd>Space</kbd> (or <kbd>J</kbd>, <kbd>X</kbd>, <kbd>Enter</kbd>) | Set a red-band knock charge under you |
 | <kbd>Esc</kbd> | Pause and resume |
 
-On a touch screen an on-screen pad appears. The title card offers **Play today's run** (the shared daily cave), **Practice cave** (a random cave, checked but never saved) and **Watch the autopilot** (it plays today's cave for you). After a run you can **watch your run** played back from its own inputs while the client replays it to check the score.
+On a touch screen an on-screen pad appears. A first visit opens with five short, skippable story beats, then the menu sits inside the world: a lantern-lit **camp** at the mouth of the mine, your crew around the fire and today's **Keepers wall** beside them — every Keeper has a Watch button that reads their tape from the realm and replays it. The camp offers **Play today's run** (the shared daily cave), **Practice cave** (a random cave, checked but never saved) and **Watch the autopilot** (it plays today's cave for you). After a run you can **watch your run** played back from its own inputs while the client replays it to check the score.
 
 **The loop.** A charge burns for 3 seconds, then knocks in a plus shape. Flames crack soft rock and barrels, and set off any charge they touch, so charges chain. You start with one charge, a reach of two squares and three flames. About 23 seconds before the end the Deep wakes: the edges tremble and the ceiling comes down square by square, spiralling in until only the centre is left.
 
@@ -291,3 +291,11 @@ Built for the **Gno.land Gnome Tavern hackathon**, December 2026.
 🏮 *Keep your lantern lit.* 🏮
 
 </div>
+## ♿ Accessibility
+
+- **Keyboard or touch.** Arrows/WASD + Space, Esc to pause, visible Tab focus; an on-screen pad on touch screens. No wallet needed to play.
+- **Skippable story, guided first run.** Five story beats you can skip, a five-step guide in a practice cave, and How to play on one page.
+- **Reduced motion.** A reduced-motion setting, honouring `prefers-reduced-motion`, calms camera and effects.
+- **Labelled controls, live regions.** Every button is labelled, the board canvas is described, and score/state changes are announced to screen readers.
+- **Phone-first layout.** Tested at 390px wide with no horizontal overflow, large touch targets, desktop and mobile.
+
